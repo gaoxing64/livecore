@@ -26,3 +26,11 @@ pub mod status;
 pub mod util;
 
 pub use site::DouyinSite;
+
+pub(crate) fn is_origin_quality(name: &str) -> bool {
+    name == "原画"
+        || matches!(
+            name.to_ascii_lowercase().as_str(),
+            "origin" | "origion" | "or4"
+        )
+}

@@ -251,6 +251,82 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn enter_with_origin_alias_falls_back_to_reflow() {
+        let hd = json!({
+            "main": {"flv": "https://hd.flv", "hls": "https://hd.m3u8"}
+        });
+        let stream_data = json!({
+            "data": {
+                "ld": {"main": {"flv": "https://ld.flv"}},
+                "hd": hd.clone(),
+                "uhd": {"main": {"flv": "https://uhd.flv"}},
+                "origin": hd,
+            }
+        })
+        .to_string();
+        let mut body: serde_json::Value =
+            serde_json::from_str(&enter_body(&stream_data)).expect("enter");
+        body["data"]["data"][0]["stream_url"]["live_core_sdk_data"]["pull_data"]["options"]
+            ["qualities"]
+            .as_array_mut()
+            .expect("qualities")
+            .retain(|quality| quality["sdk_key"] != "sd");
+        let mock = Arc::new(MockTransport::new());
+        mock.stub("webcast/room/web/enter", &body.to_string());
+        mock.stub("reflow/info", &reflow_body());
+        stub_homepage(&mock);
+        let site = site_with(&mock);
+
+        let detail = fetch_by_web_rid_api(&site, "416144012050")
+            .await
+            .expect("详情");
+        let qualities =
+            crate::platforms::douyin::play::fetch_qualities(&site, &detail).expect("画质");
+        assert_eq!(qualities.len(), 5, "降级响应应被 reflow 的完整阶梯替换");
+        assert_eq!(qualities[0].quality, "原画");
+        assert_eq!(qualities[0].data, r#"["https://origin.flv"]"#);
+        assert_eq!(mock.request_count("reflow/info"), 1);
+    }
+
+    #[tokio::test]
+    async fn enter_with_origin_alias_omitted_from_options_falls_back_to_reflow() {
+        let hd = json!({
+            "main": {"flv": "https://hd.flv", "hls": "https://hd.m3u8"}
+        });
+        let stream_data = json!({
+            "data": {
+                "ld": {"main": {"flv": "https://ld.flv"}},
+                "hd": hd.clone(),
+                "uhd": {"main": {"flv": "https://uhd.flv"}},
+                "origin": hd,
+            }
+        })
+        .to_string();
+        let mut body: serde_json::Value =
+            serde_json::from_str(&enter_body(&stream_data)).expect("enter");
+        body["data"]["data"][0]["stream_url"]["live_core_sdk_data"]["pull_data"]["options"]
+            ["qualities"]
+            .as_array_mut()
+            .expect("qualities")
+            .retain(|quality| quality["sdk_key"] != "origin");
+        let mock = Arc::new(MockTransport::new());
+        mock.stub("webcast/room/web/enter", &body.to_string());
+        mock.stub("reflow/info", &reflow_body());
+        stub_homepage(&mock);
+        let site = site_with(&mock);
+
+        let detail = fetch_by_web_rid_api(&site, "416144012050")
+            .await
+            .expect("详情");
+        let qualities =
+            crate::platforms::douyin::play::fetch_qualities(&site, &detail).expect("画质");
+        assert_eq!(qualities.len(), 5, "漏报原画的降级响应也应被 reflow 补全");
+        assert_eq!(qualities[0].quality, "原画");
+        assert_eq!(qualities[0].data, r#"["https://origin.flv"]"#);
+        assert_eq!(mock.request_count("reflow/info"), 1);
+    }
+
     #[test]
     fn enter_params_carry_required_keys() {
         let params = enter_params("416144012050");

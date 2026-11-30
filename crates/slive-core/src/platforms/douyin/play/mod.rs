@@ -65,6 +65,16 @@ pub(crate) fn fetch_qualities(
         from_stream_data(&qualities, stream_data, hls_first)
     };
 
+    if let Some(origin) = out.iter().find(|q| super::is_origin_quality(&q.quality)) {
+        if out
+            .iter()
+            .any(|q| !super::is_origin_quality(&q.quality) && q.data == origin.data)
+        {
+            log::warn!("抖音原画与其它画质地址相同，按降级响应丢弃原画档");
+            out.retain(|q| !super::is_origin_quality(&q.quality));
+        }
+    }
+
     // 档位从高到低（Dart `sort((a, b) => b.sort.compareTo(a.sort))`）
     out.sort_by_key(|q| std::cmp::Reverse(q.sort));
     Ok(out)
@@ -313,6 +323,54 @@ mod tests {
             vec!["蓝光", "超清", "高清", "标清"],
             "旧地址表没有 origin 地址，原画必然缺失"
         );
+    }
+
+    #[test]
+    fn stream_data_drops_origin_alias_of_another_quality() {
+        let site = DouyinSite::new();
+        let hd = json!({
+            "main": {"flv": "https://hd.flv", "hls": "https://hd.m3u8"}
+        });
+        let stream_data = json!({
+            "data": {
+                "hd": hd.clone(),
+                "origin": hd,
+            }
+        })
+        .to_string();
+        let detail = detail_with(json!({
+            "live_core_sdk_data": {"pull_data": {
+                "options": {"qualities": [
+                    {"name": "超清", "level": 3, "sdk_key": "hd"},
+                    {"name": "原画", "level": 5, "sdk_key": "origin"},
+                ]},
+                "stream_data": stream_data,
+            }},
+        }));
+
+        let got = fetch_qualities(&site, &detail).expect("应能解析");
+        assert_eq!(got.len(), 1, "origin 只是 hd 的别名时不能冒充原画");
+        assert_eq!(got[0].quality, "超清");
+        assert_eq!(got[0].data, r#"["https://hd.flv","https://hd.m3u8"]"#);
+    }
+
+    #[test]
+    fn url_table_drops_origin_alias_with_english_key() {
+        let site = DouyinSite::new();
+        let detail = detail_with(json!({
+            "flv_pull_url": {
+                "origin": "https://same.flv",
+                "HD1": "https://same.flv",
+            },
+            "hls_pull_url_map": {
+                "origin": "https://same.m3u8",
+                "HD1": "https://same.m3u8",
+            },
+        }));
+
+        let got = fetch_qualities(&site, &detail).expect("应能解析");
+        assert_eq!(got.len(), 1, "英文 origin 别名同样不能冒充原画");
+        assert_eq!(got[0].quality, "HD1");
     }
 
     #[test]

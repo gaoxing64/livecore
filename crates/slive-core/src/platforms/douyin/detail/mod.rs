@@ -59,19 +59,13 @@ pub(crate) async fn fetch(site: &DouyinSite, room_id: &str) -> Result<LiveRoomDe
     }
 }
 
-/// 原画档在服务端的显示名（`options.qualities` 分支）。
-const ORIGIN_QUALITY: &str = "原画";
-
-/// 是否 origin 档：显示名或旧地址表键名都可能出现。
-fn is_origin_quality(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    name == ORIGIN_QUALITY || matches!(lower.as_str(), "origin" | "origion" | "or4")
-}
-
 /// 详情里的清晰度列表是否含 origin 档。
 fn has_origin_quality(site: &DouyinSite, detail: &LiveRoomDetail) -> bool {
     super::play::fetch_qualities(site, detail)
-        .map(|list| list.iter().any(|item| is_origin_quality(&item.quality)))
+        .map(|list| {
+            list.iter()
+                .any(|item| super::is_origin_quality(&item.quality))
+        })
         .unwrap_or(false)
 }
 
@@ -103,11 +97,11 @@ fn ladder_is_incomplete(_site: &DouyinSite, detail: &LiveRoomDetail) -> bool {
     let declares_origin = qualities.iter().any(|item| {
         item.get("sdk_key")
             .map(crate::util::value_to_string)
-            .is_some_and(|key| is_origin_quality(key.as_str()))
+            .is_some_and(|key| super::is_origin_quality(key.as_str()))
             || item
                 .get("name")
                 .map(crate::util::value_to_string)
-                .is_some_and(|name| is_origin_quality(name.as_str()))
+                .is_some_and(|name| super::is_origin_quality(name.as_str()))
     });
     if declares_origin {
         return true;
@@ -116,7 +110,14 @@ fn ladder_is_incomplete(_site: &DouyinSite, detail: &LiveRoomDetail) -> bool {
         .get("stream_data")
         .map(crate::util::value_to_string)
         .unwrap_or_default();
-    !stream_data.trim_start().starts_with('{')
+    if !stream_data.trim_start().starts_with('{') {
+        return true;
+    }
+    super::util::safe_json_decode(&stream_data)
+        .as_ref()
+        .and_then(|value| value.pointer("/data"))
+        .and_then(serde_json::Value::as_object)
+        .is_some_and(|data| data.keys().any(|key| super::is_origin_quality(key)))
 }
 
 /// `web/enter` 缺原画且响应确有残缺时，用 `reflow/info` 补一次完整阶梯。

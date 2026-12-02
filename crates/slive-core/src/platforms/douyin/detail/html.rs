@@ -94,7 +94,7 @@ pub(crate) async fn fetch_by_web_rid_html(
         )
     };
 
-    Ok(LiveRoomDetail {
+    let mut detail = LiveRoomDetail {
         room_id: web_rid.to_string(),
         title: text_of(room.get("title")),
         cover: if room_status {
@@ -125,7 +125,67 @@ pub(crate) async fn fetch_by_web_rid_html(
         ),
         is_record: false,
         url: format!("{ROOM_PAGE_URL}{web_rid}"),
-    })
+    };
+    if let Some(h265_pull) = parse_h265_pull_data(&html) {
+        super::builder::merge_h265_pull_data(&mut detail, &h265_pull);
+    }
+    Ok(detail)
+}
+
+/// 从官方页面内嵌播放器配置取 H.265 `pull_data`。
+///
+/// `web/enter` 只回 H.264；页面里的 `data-config` 才同时带
+/// `h264PullData` / `h265PullData`，官方 WEB 也优先使用后者。
+pub(super) async fn fetch_h265_pull_data(site: &DouyinSite, web_rid: &str) -> Option<Value> {
+    let html = site
+        .get_text(
+            &format!("{ROOM_PAGE_URL}{web_rid}"),
+            Vec::new(),
+            super::super::header::build_header(site),
+        )
+        .await
+        .ok()?;
+    parse_h265_pull_data(&html)
+}
+
+/// 解析 `data-config` 中的 `h265PullData`；缺失/损坏时返回 `None` 走 H.264。
+pub(super) fn parse_h265_pull_data(html: &str) -> Option<Value> {
+    let config = parse_inline_player_config(html)?;
+    let pull = [
+        "/playerConfig/pluginsConfig/liveStream/streamData/h265PullData",
+        "/basicPlayerProps/pluginsConfig/liveStream/streamData/h265PullData",
+    ]
+    .iter()
+    .find_map(|path| config.pointer(path))?
+    .clone();
+    let data = pull
+        .get("stream_data")
+        .and_then(Value::as_str)
+        .and_then(safe_json_decode)?;
+    data.get("data")
+        .and_then(Value::as_object)
+        .is_some_and(|data| !data.is_empty())
+        .then_some(pull)
+}
+
+/// 从 `<script data-config="...">` 提取 HTML 转义后的 JSON 配置。
+fn parse_inline_player_config(html: &str) -> Option<Value> {
+    const MARKER: &str = "data-config=\"";
+    let start = html.find(MARKER)? + MARKER.len();
+    let rest = &html[start..];
+    let end = rest.find('"')?;
+    serde_json::from_str(&html_unescape(&rest[..end])).ok()
+}
+
+/// `data-config` 只做一层 HTML 实体反转义。
+fn html_unescape(value: &str) -> String {
+    value
+        .replace("&quot;", "\"")
+        .replace("&#x27;", "'")
+        .replace("&#39;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
 }
 
 /// 从直播间页面 HTML 解析内嵌 `state`（转义 JSON）。
@@ -214,5 +274,50 @@ mod tests {
         let msg = missing_room_error(&Value::Null).to_string();
         assert!(msg.contains("未能获取房间信息"));
         assert!(!msg.contains('（'), "无 detailExtra 时不应留空括号：{msg}");
+    }
+
+    fn inline_player_html(config: &Value) -> String {
+        let encoded = serde_json::to_string(config)
+            .expect("配置序列化")
+            .replace('&', "&amp;")
+            .replace('"', "&quot;");
+        format!("<script data-config=\"{encoded}\"></script>")
+    }
+
+    #[test]
+    fn parses_h265_pull_data_from_inline_player_config() {
+        let config = json!({
+            "playerConfig": {"pluginsConfig": {"liveStream": {"streamData": {
+                "h265PullData": {
+                    "options": {"qualities": [{"name": "原画", "sdk_key": "origin", "level": 5}]},
+                    "stream_data": json!({"data": {
+                        "origin": {"main": {"flv": "https://h265-origin.flv"}}
+                    }}).to_string()
+                }
+            }}}}
+        });
+        let pull = parse_h265_pull_data(&inline_player_html(&config)).expect("应解析 H.265");
+        assert_eq!(
+            pull.get("stream_data")
+                .and_then(Value::as_str)
+                .and_then(safe_json_decode)
+                .and_then(|value| {
+                    value
+                        .pointer("/data/origin/main/flv")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                })
+                .as_deref(),
+            Some("https://h265-origin.flv")
+        );
+    }
+
+    #[test]
+    fn missing_h265_pull_data_returns_none() {
+        let config = json!({"playerConfig": {"pluginsConfig": {"liveStream": {"streamData": {
+            "h264PullData": {"options": {}, "stream_data": "{}"}
+        }}}}});
+        assert!(parse_h265_pull_data(&inline_player_html(&config)).is_none());
+        assert!(parse_h265_pull_data("<html>无 data-config</html>").is_none());
     }
 }

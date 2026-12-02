@@ -12,14 +12,14 @@
 //! - `online` / `cover`：仅在播时取值，未播为 0 / 空串；
 //! - `introduction` / `notice`：抖音不返回公告，恒空串（保持字段存在）。
 
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 
 use crate::error::SliveError;
 use crate::models::LiveRoomDetail;
 
 use super::super::danmaku::args::DouyinDanmakuArgs;
 use super::super::site::DouyinSite;
-use super::super::util::{as_object, first_url, to_json_string};
+use super::super::util::{as_object, first_url, safe_json_decode, to_json_string};
 use super::ROOM_PAGE_URL;
 
 /// `stream_url` 序列化为 JSON String 通道（未开播给空对象，对齐 Dart 的 `const {}`）。
@@ -36,6 +36,75 @@ pub(crate) fn stream_data_json(
         .cloned()
         .unwrap_or_default();
     Ok(Some(to_json_string(&Value::Object(stream))?))
+}
+
+/// 用官方页面下发的 H.265 `pull_data` 覆盖同档位的 H.264 地址。
+///
+/// `web/enter` 只回 H.264，而官方 WEB 明确优先 `h265PullData`。这里保留原有
+/// `options.qualities`（清晰度名称/顺序不变），只替换每一档的播放地址；H.265
+/// 缺失的档位继续使用 H.264，避免个别档位没有 HEVC 时整档消失。
+pub(crate) fn merge_h265_pull_data(detail: &mut LiveRoomDetail, h265_pull: &Value) {
+    let Some(raw) = detail.data.as_deref() else {
+        return;
+    };
+    let Ok(mut root) = serde_json::from_str::<Value>(raw) else {
+        return;
+    };
+    let Some(stream_url) = root.as_object_mut() else {
+        return;
+    };
+    let Some(h265_data) = h265_pull
+        .get("stream_data")
+        .and_then(Value::as_str)
+        .and_then(safe_json_decode)
+        .and_then(|value| value.get("data").and_then(Value::as_object).cloned())
+        .filter(|data| !data.is_empty())
+    else {
+        return;
+    };
+
+    let live_core = stream_url
+        .entry("live_core_sdk_data")
+        .or_insert_with(|| json!({}));
+    let Some(live_core) = live_core.as_object_mut() else {
+        return;
+    };
+    let pull = live_core
+        .entry("pull_data")
+        .or_insert_with(|| h265_pull.clone());
+    let Some(pull) = pull.as_object_mut() else {
+        return;
+    };
+
+    // 旧接口没有 qualities 清单时走地址表分支；改写成 stream_data 会让画质列表变空。
+    let has_qualities = pull
+        .get("options")
+        .and_then(|options| options.get("qualities"))
+        .and_then(Value::as_array)
+        .is_some_and(|qualities| !qualities.is_empty());
+    if pull.get("options").is_some() && !has_qualities {
+        return;
+    }
+
+    let mut data = pull
+        .get("stream_data")
+        .and_then(Value::as_str)
+        .and_then(safe_json_decode)
+        .and_then(|value| value.get("data").and_then(Value::as_object).cloned())
+        .unwrap_or_default();
+    data.extend(h265_data);
+    let Ok(stream_data) = serde_json::to_string(&json!({ "data": data })) else {
+        return;
+    };
+    pull.insert("stream_data".into(), Value::String(stream_data));
+    if !pull.contains_key("options") {
+        if let Some(options) = h265_pull.get("options") {
+            pull.insert("options".into(), options.clone());
+        }
+    }
+    if let Ok(merged) = serde_json::to_string(&root) {
+        detail.data = Some(merged);
+    }
 }
 
 /// 在播时的在线人数（`room_view_stats.display_value`）。
@@ -303,5 +372,94 @@ mod tests {
         assert_eq!(offline.as_deref(), Some("{}"), "未播 data 是空对象");
         let no_stream = stream_data_json(&empty, true).expect("在播但无 stream_url");
         assert_eq!(no_stream.as_deref(), Some("{}"));
+    }
+
+    fn detail_with_pull_data(pull: Value) -> LiveRoomDetail {
+        LiveRoomDetail {
+            room_id: "r".into(),
+            title: "t".into(),
+            cover: String::new(),
+            user_name: "u".into(),
+            user_avatar: String::new(),
+            online: 0,
+            introduction: None,
+            notice: None,
+            status: true,
+            data: Some(json!({"live_core_sdk_data": {"pull_data": pull}}).to_string()),
+            danmaku_data: None,
+            is_record: false,
+            url: String::new(),
+        }
+    }
+
+    #[test]
+    fn h265_urls_replace_same_quality_and_keep_h264_fallback() {
+        let h264_pull = json!({
+            "options": {"qualities": [
+                {"name": "原画", "sdk_key": "origin", "level": 5},
+                {"name": "蓝光", "sdk_key": "uhd", "level": 4}
+            ]},
+            "stream_data": json!({"data": {
+                "origin": {"main": {"flv": "https://h264-origin.flv"}},
+                "uhd": {"main": {"flv": "https://h264-uhd.flv"}}
+            }}).to_string()
+        });
+        let h265_pull = json!({
+            "stream_data": json!({"data": {
+                "origin": {"main": {"flv": "https://h265-origin.flv"}}
+            }}).to_string()
+        });
+        let mut detail = detail_with_pull_data(h264_pull);
+        merge_h265_pull_data(&mut detail, &h265_pull);
+
+        let root: Value =
+            serde_json::from_str(detail.data.as_deref().expect("data")).expect("根 JSON");
+        let pull = root
+            .pointer("/live_core_sdk_data/pull_data")
+            .expect("pull_data");
+        assert_eq!(
+            pull.pointer("/options/qualities/0/sdk_key")
+                .and_then(Value::as_str),
+            Some("origin"),
+            "清晰度列表保持原样"
+        );
+        let stream_data: Value = serde_json::from_str(
+            pull.get("stream_data")
+                .and_then(Value::as_str)
+                .expect("stream_data"),
+        )
+        .expect("stream_data JSON");
+        assert_eq!(
+            stream_data
+                .pointer("/data/origin/main/flv")
+                .and_then(Value::as_str),
+            Some("https://h265-origin.flv"),
+            "同档位优先 H.265"
+        );
+        assert_eq!(
+            stream_data
+                .pointer("/data/uhd/main/flv")
+                .and_then(Value::as_str),
+            Some("https://h264-uhd.flv"),
+            "H.265 缺失的档位保留 H.264"
+        );
+    }
+
+    #[test]
+    fn h265_merge_ignores_legacy_quality_tables() {
+        let mut detail = detail_with_pull_data(json!({
+            "options": {},
+            "stream_data": ""
+        }));
+        let before = detail.data.clone();
+        merge_h265_pull_data(
+            &mut detail,
+            &json!({
+                "stream_data": json!({"data": {
+                    "origin": {"main": {"flv": "https://h265-origin.flv"}}
+                }}).to_string()
+            }),
+        );
+        assert_eq!(detail.data, before, "没有 qualities 时不能改写分支");
     }
 }

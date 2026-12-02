@@ -6,11 +6,20 @@
 mod douyin_common;
 
 use douyin_common::harness;
+use serde_json::json;
 use slive_core::error::SliveError;
 
 /// 首页 ttwid 夹具（`ensure_ttwid` 与分类共用同一 URL）。
 fn stub_ttwid(h: &douyin_common::Harness) {
     h.stub_home_html("home_categories");
+}
+
+fn page_with_h265(config: &serde_json::Value) -> String {
+    let encoded = serde_json::to_string(config)
+        .expect("配置序列化")
+        .replace('&', "&amp;")
+        .replace('"', "&quot;");
+    format!("<html><script data-config=\"{encoded}\"></script></html>")
 }
 
 #[tokio::test]
@@ -36,6 +45,67 @@ async fn ac_douyin_detail_by_web_rid_from_enter() {
     assert_eq!(detail.url, "https://live.douyin.com/416144012050");
     assert_eq!(h.request_count("room/web/enter/"), 1, "webRid 只打一次 enter");
     assert_eq!(h.request_count("reflow/info/"), 0, "stream_url 非空时不打 reflow");
+}
+
+#[tokio::test]
+async fn ac_douyin_detail_prefers_page_h265_and_keeps_h264_fallback() {
+    let h = harness();
+    h.stub_json("room/web/enter/", "enter_live");
+    let config = json!({
+        "playerConfig": {"pluginsConfig": {"liveStream": {"streamData": {
+            "h265PullData": {
+                "options": {"qualities": [{"name": "原画", "level": 1, "sdk_key": "FULL_HD1"}]},
+                "stream_data": json!({"data": {
+                    "FULL_HD1": {"main": {
+                        "flv": "https://h265-full.flv",
+                        "hls": "https://h265-full.m3u8"
+                    }}
+                }}).to_string()
+            }
+        }}}}
+    });
+    h.stub_text_inline("416144012050", &page_with_h265(&config));
+    stub_ttwid(&h);
+
+    let detail = h
+        .site
+        .get_room_detail("416144012050".into())
+        .await
+        .expect("详情应成功");
+    let qualities = h
+        .site
+        .get_play_qualities(detail.clone())
+        .await
+        .expect("清晰度应成功");
+    let origin = qualities
+        .iter()
+        .find(|quality| quality.quality == "原画")
+        .expect("原画档");
+    let urls = h
+        .site
+        .get_play_urls(detail.clone(), origin.clone())
+        .await
+        .expect("原画地址应成功");
+    assert_eq!(
+        urls.urls,
+        vec!["https://h265-full.flv", "https://h265-full.m3u8"],
+        "原画应优先页面 H.265 地址"
+    );
+
+    let hd = qualities
+        .iter()
+        .find(|quality| quality.quality == "高清")
+        .expect("高清档");
+    let hd_urls = h
+        .site
+        .get_play_urls(detail, hd.clone())
+        .await
+        .expect("高清地址应成功");
+    assert_eq!(
+        hd_urls.urls,
+        vec!["https://flv-hd.flv", "https://hls-hd.m3u8"],
+        "H.265 缺失档位应保留 H.264"
+    );
 }
 
 #[tokio::test]

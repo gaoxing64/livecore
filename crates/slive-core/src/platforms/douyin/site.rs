@@ -199,7 +199,9 @@ impl DouyinSite {
 
     /// 房间详情（三段降级：roomId -> webRid -> 页面 HTML）。
     pub async fn get_room_detail(&self, room_id: String) -> Result<LiveRoomDetail, SliveError> {
-        super::detail::fetch(self, &room_id).await
+        let detail = super::detail::fetch(self, &room_id).await?;
+        let web_rid = detail.room_id.clone();
+        Ok(super::detail::prefer_h265(self, detail, &web_rid).await)
     }
 
     /// 清晰度列表（本地计算，输入是 `detail.data` 的 JSON 串，无网络请求）。

@@ -152,6 +152,24 @@ pub(crate) async fn ensure_origin_quality(
     }
 }
 
+/// 用页面下发的 H.265 地址覆盖同档位 H.264；页面取不到时保持原详情。
+///
+/// `web/enter` 与 `reflow/info` 都只回 H.264，而官方 WEB 优先 H.265。多取一次
+/// 房间页只发生在详情组装阶段，解析失败不影响原播放链路。
+pub(crate) async fn prefer_h265(
+    site: &DouyinSite,
+    mut detail: LiveRoomDetail,
+    web_rid: &str,
+) -> LiveRoomDetail {
+    if !detail.status || web_rid.is_empty() {
+        return detail;
+    }
+    if let Some(h265_pull) = html::fetch_h265_pull_data(site, web_rid).await {
+        builder::merge_h265_pull_data(&mut detail, &h265_pull);
+    }
+    detail
+}
+
 /// 该错误是否是「刻意抛出的业务错误」（值得直接上抛，不该再打重复请求）。
 ///
 /// Dart 的判据是 `if (e is CoreError) rethrow` —— 即凡是被显式包装成 `CoreError` 的

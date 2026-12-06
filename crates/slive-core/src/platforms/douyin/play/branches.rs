@@ -243,15 +243,29 @@ pub(super) fn from_stream_data(
             .get("name")
             .map(crate::util::value_to_string)
             .unwrap_or_default();
-        let (flv, hls) = find_quality_value(&quality_data, &sdk_key, &name)
-            .map(main_urls)
-            .unwrap_or_default();
+        let entry = find_quality_value(&quality_data, &sdk_key, &name);
+        let (flv, hls) = entry.map(main_urls).unwrap_or_default();
         let level = crate::util::as_i32(quality.get("level")).unwrap_or(0);
         if !urls_is_empty(&flv, &hls) {
             seen.insert(sdk_key.to_ascii_lowercase());
             seen.insert(name.clone());
         }
-        push_quality(&mut out, &name, level, order_urls(&flv, &hls, hls_first));
+        let mut urls = order_urls(&flv, &hls, hls_first);
+        // `merge_h265_pull_data` 在覆盖同档位时把原 H.264 的 `main` 存进了
+        // `main_h264`。这里把它追加在 H.265 之后作为兜底线路：H.265 解不了时
+        // （例如 FFmpeg 不认 FLV 私有 CodecID 12，或设备硬解 HEVC 有兼容性问题）
+        // 换线能换到 H.264，而不是无路可退。
+        //
+        // 顺序固定为「H.265 在前、H.264 在后」：官方 WEB 优先 h265PullData，
+        // 兜底不应改变默认选中的线路。地址与主线路完全相同的重复项要去掉。
+        if let Some(fallback) = entry.and_then(main_h264_urls) {
+            for url in order_urls(&fallback.0, &fallback.1, hls_first) {
+                if !urls.contains(&url) {
+                    urls.push(url);
+                }
+            }
+        }
+        push_quality(&mut out, &name, level, urls);
     }
 
     // `options.qualities` 偶尔会少 `原画`，但 `stream_data.data` 仍有 `origin`
@@ -322,6 +336,27 @@ fn main_urls(value: &Value) -> (String, String) {
         .map(crate::util::value_to_string)
         .unwrap_or_default();
     (flv, hls)
+}
+
+/// 取出 `merge_h265_pull_data` 留下的 H.264 兜底地址（`main_h264`）。
+///
+/// 该键只在「该档位确实被 H.265 覆盖」时才存在，所以返回 `None` 表示
+/// 这档没有可用的 H.264 兜底（原生就只有 H.265，或 H.265 缺失而未被覆盖）。
+fn main_h264_urls(value: &Value) -> Option<(String, String)> {
+    let fallback = value.get("main_h264").and_then(|v| as_object(Some(v)))?;
+    let flv = fallback
+        .get("flv")
+        .map(crate::util::value_to_string)
+        .unwrap_or_default();
+    let hls = fallback
+        .get("hls")
+        .map(crate::util::value_to_string)
+        .unwrap_or_default();
+    if urls_is_empty(&flv, &hls) {
+        None
+    } else {
+        Some((flv, hls))
+    }
 }
 
 fn urls_is_empty(flv: &str, hls: &str) -> bool {

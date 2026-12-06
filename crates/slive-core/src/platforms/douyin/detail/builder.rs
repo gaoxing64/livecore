@@ -43,6 +43,17 @@ pub(crate) fn stream_data_json(
 /// `web/enter` 只回 H.264，而官方 WEB 明确优先 `h265PullData`。这里保留原有
 /// `options.qualities`（清晰度名称/顺序不变），只替换每一档的播放地址；H.265
 /// 缺失的档位继续使用 H.264，避免个别档位没有 HEVC 时整档消失。
+///
+/// # H.264 兜底线路
+///
+/// 覆盖是**按档位整体替换**：某档位的 `main` 被 H.265 顶掉后，原 H.264 的
+/// `flv` / `hls` 两个地址就从播放列表里消失了。这曾导致 Android 上
+/// 「FFmpeg 不认 FLV 私有 CodecID 12（HEVC）时无路可退」——换线也换不到
+/// H.264，因为列表里根本没有。
+///
+/// 因此覆盖前先把原 `main` 存进 `main_h264` 备用键，由 `play::branches`
+/// 追加成额外线路：H.265 在前（保留官方 WEB 的优先选择），H.264 在后兜底。
+/// 备用键只在该档位确实被 H.265 覆盖时才写，H.265 缺失的档位照旧只有一份。
 pub(crate) fn merge_h265_pull_data(detail: &mut LiveRoomDetail, h265_pull: &Value) {
     let Some(raw) = detail.data.as_deref() else {
         return;
@@ -92,7 +103,45 @@ pub(crate) fn merge_h265_pull_data(detail: &mut LiveRoomDetail, h265_pull: &Valu
         .and_then(safe_json_decode)
         .and_then(|value| value.get("data").and_then(Value::as_object).cloned())
         .unwrap_or_default();
+
+    // 先收集「会被 H.265 覆盖且原有可用地址」的档位及其原 main。
+    //
+    // 必须在 `data.extend(h265_data)` **之前**取：extend 是按档位键整体替换，
+    // 替换后原 H.264 的 main 就没了。而写入 main_h264 又必须在 extend **之后**，
+    // 否则会被 H.265 的条目整体顶掉。
+    let mut h264_fallbacks: Vec<(String, Value)> = Vec::new();
+    for (key, h265_entry) in h265_data.iter() {
+        let Some(original) = data.get(key) else {
+            continue;
+        };
+        // 原 main 必须真的带地址，否则没有可兜底的东西。
+        let original_main = original.get("main").cloned();
+        let has_original_urls = original_main
+            .as_ref()
+            .is_some_and(|m| m.get("flv").is_some() || m.get("hls").is_some());
+        if !has_original_urls {
+            continue;
+        }
+        // H.265 侧该档位必须真的带地址，否则覆盖后 main 会变空、不构成「替换」。
+        let h265_has_urls = h265_entry
+            .get("main")
+            .is_some_and(|m| m.get("flv").is_some() || m.get("hls").is_some());
+        if !h265_has_urls {
+            continue;
+        }
+        if let Some(main) = original_main {
+            h264_fallbacks.push((key.clone(), main));
+        }
+    }
+
     data.extend(h265_data);
+
+    // 覆盖完成后把原 H.264 的 main 挂到 main_h264，供 play::branches 追加兜底线路。
+    for (key, original_main) in h264_fallbacks {
+        if let Some(target) = data.get_mut(&key).and_then(Value::as_object_mut) {
+            target.insert("main_h264".to_string(), original_main);
+        }
+    }
     let Ok(stream_data) = serde_json::to_string(&json!({ "data": data })) else {
         return;
     };
@@ -443,6 +492,63 @@ mod tests {
             Some("https://h264-uhd.flv"),
             "H.265 缺失的档位保留 H.264"
         );
+        assert_eq!(
+            stream_data
+                .pointer("/data/origin/main_h264/flv")
+                .and_then(Value::as_str),
+            Some("https://h264-origin.flv"),
+            "被覆盖的档位把原 H.264 留在 main_h264 供兜底线路使用"
+        );
+        assert!(
+            stream_data.pointer("/data/uhd/main_h264").is_none(),
+            "未被 H.265 覆盖的档位不写 main_h264（否则会多出重复线路）"
+        );
+    }
+
+    /// 被 H.265 覆盖的档位必须同时产出 H.264 兜底线路。
+    ///
+    /// 这是 `known-issues.md` 里「H.264 兜底被整体挤掉」的回归护栏：覆盖是按档位
+    /// 整体替换，若不留兜底，HEVC 解不了时（FFmpeg 不认 FLV 私有 CodecID 12、
+    /// 或设备硬解有兼容性问题）换线也换不到 H.264。
+    #[test]
+    fn h264_fallback_line_is_appended_after_h265() {
+        let h264_pull = json!({
+            "options": {"qualities": [
+                {"name": "原画", "sdk_key": "origin", "level": 5}
+            ]},
+            "stream_data": json!({"data": {
+                "origin": {"main": {
+                    "flv": "https://h264-origin.flv",
+                    "hls": "https://h264-origin.m3u8"
+                }}
+            }}).to_string()
+        });
+        let h265_pull = json!({
+            "stream_data": json!({"data": {
+                "origin": {"main": {
+                    "flv": "https://h265-origin.flv",
+                    "hls": "https://h265-origin.m3u8"
+                }}
+            }}).to_string()
+        });
+        let mut detail = detail_with_pull_data(h264_pull);
+        merge_h265_pull_data(&mut detail, &h265_pull);
+
+        // 测试模块在 builder 内，比文件顶部的 use 多一层 super，用绝对路径最稳。
+        let qualities =
+            crate::platforms::douyin::play::fetch_qualities(&DouyinSite::new(), &detail)
+                .expect("应能解析清晰度");
+        let origin = qualities
+            .iter()
+            .find(|q| q.quality == "原画")
+            .expect("应有原画档");
+        let urls = crate::platforms::douyin::util::urls_from_json(&origin.data).expect("地址数组");
+
+        assert_eq!(urls.len(), 4, "H.265 两条 + H.264 兜底两条：{urls:?}");
+        assert_eq!(urls[0], "https://h265-origin.flv", "H.265 FLV 在前");
+        assert_eq!(urls[1], "https://h265-origin.m3u8", "H.265 HLS 次之");
+        assert_eq!(urls[2], "https://h264-origin.flv", "H.264 兜底 FLV");
+        assert_eq!(urls[3], "https://h264-origin.m3u8", "H.264 兜底 HLS");
     }
 
     #[test]

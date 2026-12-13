@@ -15,9 +15,12 @@
             $realPath += $separator
         }
         $realPath += $part
-        $item = Get-Item $realPath
+        $item = Get-Item -Force $realPath
         if ($item.Target) {
-            $realPath = $item.Target.Replace('\', '/')
+            $target = @($item.Target)[0]
+            if ($target) {
+                $realPath = $target.Replace('\', '/')
+            }
         }
     }
     $realPath

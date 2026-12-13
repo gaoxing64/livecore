@@ -8,10 +8,8 @@ set(PROJECT_NAME "rust_lib_livecore")
 project(${PROJECT_NAME} LANGUAGES CXX)
 
 include("../cargokit/cmake/cargokit.cmake")
-get_filename_component(LIVECORE_MANIFEST_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." REALPATH)
-get_filename_component(LIVECORE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}" REALPATH)
-file(RELATIVE_PATH LIVECORE_MANIFEST_DIR "${LIVECORE_SOURCE_DIR}" "${LIVECORE_MANIFEST_ROOT}")
-apply_cargokit(${PROJECT_NAME} "${LIVECORE_MANIFEST_DIR}" rust_lib_livecore "")
+get_filename_component(LIVECORE_MANIFEST_ROOT "${cargokit_cmake_root}/../.." REALPATH)
+apply_cargokit(${PROJECT_NAME} "${LIVECORE_MANIFEST_ROOT}" rust_lib_livecore "")
 
 # List of absolute paths to libraries that should be bundled with the plugin.
 # This list could contain prebuilt libraries, or libraries created by an

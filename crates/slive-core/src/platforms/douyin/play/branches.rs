@@ -244,26 +244,13 @@ pub(super) fn from_stream_data(
             .map(crate::util::value_to_string)
             .unwrap_or_default();
         let entry = find_quality_value(&quality_data, &sdk_key, &name);
-        let (flv, hls) = entry.map(main_urls).unwrap_or_default();
+        let urls = entry
+            .map(|value| collect_entry_urls(value, hls_first))
+            .unwrap_or_default();
         let level = crate::util::as_i32(quality.get("level")).unwrap_or(0);
-        if !urls_is_empty(&flv, &hls) {
+        if !urls.is_empty() {
             seen.insert(sdk_key.to_ascii_lowercase());
             seen.insert(name.clone());
-        }
-        let mut urls = order_urls(&flv, &hls, hls_first);
-        // `merge_h265_pull_data` 在覆盖同档位时把原 H.264 的 `main` 存进了
-        // `main_h264`。这里把它追加在 H.265 之后作为兜底线路：H.265 解不了时
-        // （例如 FFmpeg 不认 FLV 私有 CodecID 12，或设备硬解 HEVC 有兼容性问题）
-        // 换线能换到 H.264，而不是无路可退。
-        //
-        // 顺序固定为「H.265 在前、H.264 在后」：官方 WEB 优先 h265PullData，
-        // 兜底不应改变默认选中的线路。地址与主线路完全相同的重复项要去掉。
-        if let Some(fallback) = entry.and_then(main_h264_urls) {
-            for url in order_urls(&fallback.0, &fallback.1, hls_first) {
-                if !urls.contains(&url) {
-                    urls.push(url);
-                }
-            }
         }
         push_quality(&mut out, &name, level, urls);
     }
@@ -280,10 +267,10 @@ pub(super) fn from_stream_data(
                     "origin" | "origion" | "or4"
                 )
             })
-            .map(|(_, value)| main_urls(value));
-        if let Some((flv, hls)) = origin.filter(|(flv, hls)| !urls_is_empty(flv, hls)) {
+            .map(|(_, value)| collect_entry_urls(value, hls_first));
+        if let Some(urls) = origin.filter(|urls| !urls.is_empty()) {
             let sort = out.iter().map(|item| item.sort).max().unwrap_or(0) + 1;
-            push_quality(&mut out, "原画", sort, order_urls(&flv, &hls, hls_first));
+            push_quality(&mut out, "原画", sort, urls);
         }
     }
     out
@@ -338,17 +325,33 @@ fn main_urls(value: &Value) -> (String, String) {
     (flv, hls)
 }
 
-/// 取出 `merge_h265_pull_data` 留下的 H.264 兜底地址（`main_h264`）。
+/// 汇总单个画质条目下的可用地址：`main` -> `main_h264` -> `backup`（按完全相同 URL 去重）。
 ///
-/// 该键只在「该档位确实被 H.265 覆盖」时才存在，所以返回 `None` 表示
-/// 这档没有可用的 H.264 兜底（原生就只有 H.265，或 H.265 缺失而未被覆盖）。
-fn main_h264_urls(value: &Value) -> Option<(String, String)> {
-    let fallback = value.get("main_h264").and_then(|v| as_object(Some(v)))?;
-    let flv = fallback
+/// - `main_h264`：由 `merge_h265_pull_data` 在 H.265 覆盖 H.264 时保留，放在 `main` 之后作解码兜底；
+/// - `backup`：同画质备用槽位，实测 24 个含 `backup` 的房间中有 20 个指向新 CDN 节点组。
+fn collect_entry_urls(value: &Value, hls_first: bool) -> Vec<String> {
+    let (flv, hls) = main_urls(value);
+    let mut urls = order_urls(&flv, &hls, hls_first);
+    for slot in [main_h264_urls(value), backup_urls(value)]
+        .into_iter()
+        .flatten()
+    {
+        for url in order_urls(&slot.0, &slot.1, hls_first) {
+            if !urls.contains(&url) {
+                urls.push(url);
+            }
+        }
+    }
+    urls
+}
+
+fn slot_urls(value: &Value, key: &str) -> Option<(String, String)> {
+    let slot = value.get(key).and_then(|v| as_object(Some(v)))?;
+    let flv = slot
         .get("flv")
         .map(crate::util::value_to_string)
         .unwrap_or_default();
-    let hls = fallback
+    let hls = slot
         .get("hls")
         .map(crate::util::value_to_string)
         .unwrap_or_default();
@@ -357,6 +360,19 @@ fn main_h264_urls(value: &Value) -> Option<(String, String)> {
     } else {
         Some((flv, hls))
     }
+}
+
+/// 取出 `merge_h265_pull_data` 留下的 H.264 兜底地址（`main_h264`）。
+///
+/// 该键只在「该档位确实被 H.265 覆盖」时才存在，所以返回 `None` 表示
+/// 这档没有可用的 H.264 兜底（原生就只有 H.265，或 H.265 缺失而未被覆盖）。
+fn main_h264_urls(value: &Value) -> Option<(String, String)> {
+    slot_urls(value, "main_h264")
+}
+
+/// 取出同画质的备用线路槽位（`backup`）。
+fn backup_urls(value: &Value) -> Option<(String, String)> {
+    slot_urls(value, "backup")
 }
 
 fn urls_is_empty(flv: &str, hls: &str) -> bool {

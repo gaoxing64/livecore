@@ -88,8 +88,13 @@ async fn ac_douyin_detail_prefers_page_h265_and_keeps_h264_fallback() {
         .expect("原画地址应成功");
     assert_eq!(
         urls.urls,
-        vec!["https://h265-full.flv", "https://h265-full.m3u8"],
-        "原画应优先页面 H.265 地址"
+        vec![
+            "https://h265-full.flv",
+            "https://h265-full.m3u8",
+            "https://flv-full.flv",
+            "https://hls-full.m3u8",
+        ],
+        "原画应优先页面 H.265 地址，并在其后保留 H.264 兜底线路"
     );
 
     let hd = qualities

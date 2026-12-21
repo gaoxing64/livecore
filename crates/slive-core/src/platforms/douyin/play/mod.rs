@@ -503,6 +503,83 @@ mod tests {
     }
 
     #[test]
+    fn stream_data_appends_deduped_backup_urls_after_main_h264() {
+        let site = DouyinSite::new();
+        let stream_data = json!({
+            "data": {
+                "origin": {
+                    "main": {
+                        "flv": "https://pull-flv-a.example.com/s.flv",
+                        "hls": "https://pull-hls-a.example.com/s.m3u8",
+                    },
+                    "main_h264": {
+                        "flv": "https://pull-flv-h264.example.com/s.flv",
+                    },
+                    "backup": {
+                        "flv": "https://pull-flv-b.example.com/s.flv",
+                        "hls": "https://pull-hls-a.example.com/s.m3u8",
+                    },
+                }
+            }
+        })
+        .to_string();
+        let detail = detail_with(json!({
+            "live_core_sdk_data": {"pull_data": {
+                "options": {"qualities": [{"name": "原画", "level": 5, "sdk_key": "origin"}]},
+                "stream_data": stream_data,
+            }},
+        }));
+
+        let got = fetch_qualities(&site, &detail).expect("应能解析");
+        let urls = urls_from_json(&got[0].data).expect("应为合法 JSON 数组");
+        assert_eq!(
+            urls,
+            vec![
+                "https://pull-flv-a.example.com/s.flv",
+                "https://pull-hls-a.example.com/s.m3u8",
+                "https://pull-flv-h264.example.com/s.flv",
+                "https://pull-flv-b.example.com/s.flv",
+            ]
+        );
+    }
+
+    #[test]
+    fn stream_data_origin_fallback_includes_main_h264_and_backup() {
+        let site = DouyinSite::new();
+        let stream_data = json!({
+            "data": {
+                "hd": {
+                    "main": { "flv": "https://pull-flv-hd.example.com/s.flv" }
+                },
+                "origin": {
+                    "main": { "flv": "https://pull-flv-a.example.com/s.flv" },
+                    "main_h264": { "flv": "https://pull-flv-h264.example.com/s.flv" },
+                    "backup": { "flv": "https://pull-flv-b.example.com/s.flv" },
+                }
+            }
+        })
+        .to_string();
+        let detail = detail_with(json!({
+            "live_core_sdk_data": {"pull_data": {
+                "options": {"qualities": [{"name": "超清", "level": 3, "sdk_key": "hd"}]},
+                "stream_data": stream_data,
+            }},
+        }));
+
+        let got = fetch_qualities(&site, &detail).expect("应能解析");
+        assert_eq!(got[0].quality, "原画");
+        let urls = urls_from_json(&got[0].data).expect("应为合法 JSON 数组");
+        assert_eq!(
+            urls,
+            vec![
+                "https://pull-flv-a.example.com/s.flv",
+                "https://pull-flv-h264.example.com/s.flv",
+                "https://pull-flv-b.example.com/s.flv",
+            ]
+        );
+    }
+
+    #[test]
     fn play_urls_decode_json_channel() {
         let site = DouyinSite::new();
         let quality = LivePlayQuality {

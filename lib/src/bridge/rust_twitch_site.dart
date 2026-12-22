@@ -17,8 +17,6 @@
 //! 故此处显式 ignore；生成后请连同本 ignore 一并复核。
 // ignore_for_file: uri_does_not_exist
 
-import 'dart:convert';
-
 import 'package:livecore/livecore.dart';
 
 import 'package:livecore/src/rust/api/slive/twitch/danmaku.dart' as rust_twitch_danmaku;
@@ -163,8 +161,8 @@ class RustTwitchSite extends LiveSite
 
 /// 弹幕适配：core 的回调式 `LiveDanmaku` -> Rust 的 Stream。
 ///
-/// `start(args)` 的 `args` 为 `detail.danmakuData` 原样透传（JSON 契约串，
-/// Rust 侧 `TwitchDanmakuArgs::from_json` 解析失败抛 `CoreError` —— J-10）。
+/// `start(args)` 的 `args` 为 `detail.danmakuData` 原样透传（支持裸频道名或
+/// `schema_version=1` 的 JSON 契约串，解析失败由 Rust 侧抛 `CoreError` —— J-10）。
 /// 心跳由 Rust 会话内部管理（40s，对齐 Dart `heartbeatTime`），
 /// Dart 侧 heartbeat()/heartbeatTime 不参与。
 class RustTwitchDanmaku
@@ -173,12 +171,14 @@ class RustTwitchDanmaku
   String get adapterName => 'RustTwitchDanmaku';
 
   @override
-  String normalizeArgs(dynamic args) => args is String
-      ? args
-      : jsonEncode({
-          'schema_version': 1,
-          'channel': (args as String).toLowerCase(),
-        });
+  String normalizeArgs(dynamic args) {
+    if (args is String && args.trim().isNotEmpty) {
+      return args;
+    }
+    throw ArgumentError(
+      '$adapterName.start 需要非空的频道名或 danmakuData JSON 串，收到 $args (${args.runtimeType})',
+    );
+  }
 
   @override
   rust_twitch_danmaku.TwitchDanmakuConnection createConnection() =>

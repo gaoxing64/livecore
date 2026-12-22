@@ -19,31 +19,53 @@
     }
 
     #[test]
-    fn message_without_color_tag_is_dropped_per_dart() {
-        // Q-A（钉死）：Dart 三正则缺 color 即整条丢弃；Rust **照搬**（修正会违反 AC-30）。
+    fn message_without_color_tag_defaults_to_white() {
         let frame = "@display-name=Bob;room-id=1;user-id=7 \
                      :bob!bob@bob.tmi.twitch.tv PRIVMSG #xqc :hi";
-        assert!(parse_frame(frame).messages.is_empty(), "无 color -> 丢弃");
+        let out = parse_frame(frame);
+        assert_eq!(out.messages.len(), 1);
+        assert_eq!(out.messages[0].user_name, "Bob");
+        assert_eq!(out.messages[0].color, LiveMessageColor::white());
+        assert_eq!(out.messages[0].message, "hi");
     }
 
     #[test]
-    fn message_without_display_name_is_dropped_per_dart() {
-        // Q-A：三正则缺 display-name 即丢弃（**不做 nick 回退**）。
+    fn message_without_display_name_falls_back_to_nick() {
         let frame = "@color=#FF0000;room-id=1;user-id=9 \
                      :carol!carol@carol.tmi.twitch.tv PRIVMSG #xqc :yo";
-        assert!(parse_frame(frame).messages.is_empty(), "无 display-name -> 丢弃");
+        let out = parse_frame(frame);
+        assert_eq!(out.messages.len(), 1);
+        assert_eq!(out.messages[0].user_name, "carol");
+        assert_eq!(out.messages[0].color, LiveMessageColor::new(255, 0, 0));
+        assert_eq!(out.messages[0].message, "yo");
     }
 
     #[test]
-    fn malformed_color_tag_is_dropped_per_dart() {
-        // Dart 正则 `color=#([a-zA-Z0-9]{6});` 要求恰好 6 位；位数不足/超长均不命中。
+    fn message_without_display_name_or_source_is_dropped() {
+        let out = parse_frame("@color=#FF0000 PRIVMSG #xqc :yo");
+        assert!(out.messages.is_empty());
+    }
+
+    #[test]
+    fn malformed_color_tag_defaults_to_white() {
         for color in ["#FFF", "#FFFFFFF", "#GGGGGG"] {
             let frame = format!("@color={color};display-name=A :a!a@a PRIVMSG #xqc :x");
-            assert!(
-                parse_frame(&frame).messages.is_empty(),
-                "color={color} 应不命中 6 位正则"
+            let out = parse_frame(&frame);
+            assert_eq!(out.messages.len(), 1, "color={color} 应保留消息");
+            assert_eq!(
+                out.messages[0].color,
+                LiveMessageColor::white(),
+                "color={color} 应回退白色"
             );
         }
+    }
+
+    #[test]
+    fn trailing_cr_is_trimmed_from_message() {
+        let frame = "@display-name=Alice :alice!alice@alice.tmi.twitch.tv PRIVMSG #xqc :hello world\r\n";
+        let out = parse_frame(frame);
+        assert_eq!(out.messages.len(), 1);
+        assert_eq!(out.messages[0].message, "hello world");
     }
 
     #[test]
@@ -151,9 +173,8 @@
     }
 
     #[test]
-    fn three_digit_hex_is_dropped_before_color_conversion() {
-        // 3 位形式不命中 Dart 的 6 位正则 -> 在 Q-A 阶段即被丢弃，
-        // 根本不会进入 `number_to_color`（故不涉及共享实现的补零 quirks）。
+    fn three_digit_hex_defaults_to_white() {
         let out = parse_frame("@color=#0F0;display-name=A :a!a@a PRIVMSG #xqc :x");
-        assert!(out.messages.is_empty());
+        assert_eq!(out.messages.len(), 1);
+        assert_eq!(out.messages[0].color, LiveMessageColor::white());
     }

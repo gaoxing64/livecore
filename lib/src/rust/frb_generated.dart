@@ -9695,13 +9695,13 @@ class LiveTwitchSiteImpl extends RustOpaque implements LiveTwitchSite {
         credential: credential,
       );
 
-  /// F-01 分类（Twitch 恒空）。
+  /// F-01 分类（标签 + 目录下游戏列表，PureLive 实现）。
   Future<List<LiveCategory>> getCategories() =>
       RustLib.instance.api.crateApiSliveTwitchSiteLiveTwitchSiteGetCategories(
         that: this,
       );
 
-  /// F-02 分类下房间（Twitch 恒空）。
+  /// F-02 分类下房间（`DirectoryPage_Game` + 句柄级 cursor 快照分页）。
   Future<LiveCategoryResult> getCategoryRooms({
     required LiveSubCategory category,
     required int page,
@@ -9753,7 +9753,7 @@ class LiveTwitchSiteImpl extends RustOpaque implements LiveTwitchSite {
         qrcodeKey: qrcodeKey,
       );
 
-  /// F-03 推荐房间（Twitch 不支持）。
+  /// F-03 推荐房间（全站最热直播 + 句柄级 cursor 快照分页）。
   Future<LiveCategoryResult> getRecommendRooms({
     required int page,
     int? pageSize,
@@ -9791,7 +9791,7 @@ class LiveTwitchSiteImpl extends RustOpaque implements LiveTwitchSite {
         that: this,
       );
 
-  /// F-05 搜索主播（Twitch 不支持）。
+  /// F-05 搜索主播（包含未开播频道，沿 CHANNEL cursor 分页）。
   Future<LiveSearchAnchorResult> searchAnchors({
     required String keyword,
     required int page,
@@ -9801,7 +9801,7 @@ class LiveTwitchSiteImpl extends RustOpaque implements LiveTwitchSite {
     page: page,
   );
 
-  /// F-04 搜索房间（Twitch 不支持）。
+  /// F-04 搜索房间（仅返回在播频道，沿 CHANNEL cursor 分页）。
   Future<LiveSearchRoomResult> searchRooms({
     required String keyword,
     required int page,

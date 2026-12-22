@@ -55,12 +55,12 @@ impl LiveTwitchSite {
         self.inner.set_site_attrs(&data).map_err(CoreError::from)
     }
 
-    /// F-01 分类（Twitch 恒空）。
+    /// F-01 分类（标签 + 目录下游戏列表，PureLive 实现）。
     pub async fn get_categories(&self) -> Result<Vec<LiveCategory>, CoreError> {
         self.inner.get_categories().await.map_err(CoreError::from)
     }
 
-    /// F-02 分类下房间（Twitch 恒空）。
+    /// F-02 分类下房间（`DirectoryPage_Game` + 句柄级 cursor 快照分页）。
     pub async fn get_category_rooms(
         &self,
         category: LiveSubCategory,
@@ -73,7 +73,7 @@ impl LiveTwitchSite {
             .map_err(CoreError::from)
     }
 
-    /// F-03 推荐房间（Twitch 不支持）。
+    /// F-03 推荐房间（全站最热直播 + 句柄级 cursor 快照分页）。
     pub async fn get_recommend_rooms(
         &self,
         page: i32,
@@ -85,7 +85,7 @@ impl LiveTwitchSite {
             .map_err(CoreError::from)
     }
 
-    /// F-04 搜索房间（Twitch 不支持）。
+    /// F-04 搜索房间（仅返回在播频道，沿 CHANNEL cursor 分页）。
     pub async fn search_rooms(
         &self,
         keyword: String,
@@ -97,7 +97,7 @@ impl LiveTwitchSite {
             .map_err(CoreError::from)
     }
 
-    /// F-05 搜索主播（Twitch 不支持）。
+    /// F-05 搜索主播（包含未开播频道，沿 CHANNEL cursor 分页）。
     pub async fn search_anchors(
         &self,
         keyword: String,

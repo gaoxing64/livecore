@@ -3,19 +3,13 @@
 //! IRC over WebSocket 的一个 WS 文本帧可含**多行**（`\r\n` 分隔），故先按行拆分再逐行解析。
 //! 行格式：`@tags :source COMMAND #channel :trailing`
 //!
-//! ## 严格照搬的既有 quirks（`18-fixtures-multiplatform.md §4`，**不要顺手修**）
+//! ## 行为口径说明（2026-12 修订）
 //!
-//! | # | quirk | Dart 依据 |
-//! |---|-------|-----------|
-//! | Q-A | `PRIVMSG` 的三条正则（content / display-name / color）**必须同时命中**才产出；缺任一即**整条丢弃** | `:86-90` |
-//! | Q-B | `PING` 对**整帧文本**做 `replaceFirst("PING","PONG")` —— 混帧时回包会带上后续 PRIVMSG 行 | `:79`（Q8） |
-//! | Q-C | 帧尾 `\r` 会被 `(.)` 捕获进 `message` | `:86` 正则；**是否 trim 待 QA 裁决**（夹具标 `PENDING_QA_DECISION`） |
-//!
-//! ## 关于 Q-A / Q-C 的如实登记（**未擅自修改**）
-//!
-//! Q-A 会导致「未设置昵称颜色」与「无 display-name」的消息被静默丢弃 —— 这是 Dart 现状，
-//! 也是 QA 钉死的既有行为（`§4`：修正会让 Rust 与 Dart 不一致 → 违反 AC-30）。
-//! 实现**照搬**；是否修正属产品口径，已列入回传清单交由总监 + QA 裁决。
+//! | # | 项目 | 当前行为 |
+//! |---|------|----------|
+//! | Q-A | 缺 `display-name` / `color` | **已放宽**：缺 `display-name` 回退 `nick_of(source)`（两者皆空才丢弃）；缺 `color` 或非 `#RRGGBB` 十六进制回退白色 |
+//! | Q-B | `PING` 对**整帧文本**做 `replaceFirst("PING","PONG")` | 维持既有口径，混帧时回包会带上后续 PRIVMSG 行 |
+//! | Q-C | 行尾 `\r` | **已清理**：`parse_line` 入口去除 IRC CRLF 的行尾 `\r`，不污染消息正文 |
 //!
 //! 颜色值按 Dart 口径：去 `#` 后 `from_str_radix(16)`，再走
 //! [`LiveMessageColor::number_to_color`]（与 B站 `numberToColor` 同一实现）。
@@ -47,14 +41,12 @@ pub fn parse_frame(text: &str) -> IrcParseOutput {
         out.replies.push(text.replacen("PING", "PONG", 1));
     }
 
-    // Q-C：按 `\n` 拆行（Dart `message.split('\n')`）；`\r` 是否保留属待裁决项，
-    // 此处**保留**（与 Dart 正则 `(.)` 捕获 `\r` 的行为一致）。
+    // Q-C：按 `\n` 拆行，行尾 `\r` 由 `parse_line` 去除，不污染消息正文。
     for line in text.split('\n') {
         let (tags, source, command, _channel, trailing) = parse_line(line);
         if command != "PRIVMSG" {
             continue;
         }
-        // Q-A：三条件必须同时命中（content / display-name / color），缺一即丢弃。
         if let Some(message) = build_chat_message(&tags, &source, &trailing) {
             out.messages.push(message);
         }
@@ -66,10 +58,8 @@ pub fn parse_frame(text: &str) -> IrcParseOutput {
 ///
 /// 返回 `(tags, source, command, params, trailing)`；`params` 是 `#channel` 等中间参数。
 pub fn parse_line(line: &str) -> (HashMap<String, String>, String, String, String, String) {
-    // ⚠️ **不 trim 行尾 `\r`**：Dart 的 `PRIVMSG [^:]+:(.+)` 中 `.` 会把 `\r` 一起捕获进
-    // message（Q-C）。是否 trim 属**待 QA 裁决**口径（夹具标 `PENDING_QA_DECISION`），
-    // 裁决前一律照搬 Dart —— 见模块文档。
-    let mut rest = line;
+    // 去掉 IRC CRLF 行尾的 `\r`，避免污染消息正文（原 Q-C）。
+    let mut rest = line.strip_suffix('\r').unwrap_or(line);
 
     let tags = match rest.strip_prefix('@') {
         Some(rest_tags) => match rest_tags.find(' ') {
@@ -155,40 +145,43 @@ fn unescape_tag(value: &str) -> String {
     out
 }
 
-/// `nick!user@host` -> `nick`。
-///
-/// ⚠️ 当前**仅供测试与诊断**使用：Q-A 下无 `display-name` 的消息会被丢弃，
-/// 因此生产路径不会拿它兜底（照搬 Dart，见模块文档）。
+/// `nick!user@host` -> `nick`（缺 `display-name` 标签时的回退用户名）。
 pub fn nick_of(source: &str) -> String {
     source.split('!').next().unwrap_or(source).to_string()
 }
 
 /// 构造聊天消息。
 ///
-/// **Q-A 语义**：`display-name` 与 6 位 `color` 两个标签**缺一即返回 `None`（丢弃）**；
-/// `trailing` 为空同样不产出。**不做** nick 回退、**不做**白色兜底 —— 与 Dart 一致。
+/// `trailing` 为空时不产出。`display-name` 缺失或为空时回退到 `nick_of(source)`
+/// （两者皆空才丢弃）；`color` 缺失或不是 6 位十六进制 `#RRGGBB` 时回退白色。
 fn build_chat_message(
     tags: &HashMap<String, String>,
-    _source: &str,
+    source: &str,
     trailing: &str,
 ) -> Option<LiveMessage> {
     if trailing.is_empty() {
         return None;
     }
-    // Dart `display-name=([^;]+);`：值非空。
-    let user_name = tags.get("display-name").filter(|s| !s.is_empty())?;
-    // Dart `color=#([a-zA-Z0-9]{6});`：必须是 `#` + 6 位十六进制。
-    let digits = tags.get("color")?.strip_prefix('#')?;
-    if digits.len() != 6 || !digits.chars().all(|c| c.is_ascii_alphanumeric()) {
-        return None;
-    }
-    let color = i32::from_str_radix(digits, 16)
+    let user_name = tags
+        .get("display-name")
+        .map(String::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            let nick = nick_of(source);
+            (!nick.is_empty()).then_some(nick)
+        })?;
+    let color = tags
+        .get("color")
+        .and_then(|raw| raw.strip_prefix('#'))
+        .filter(|digits| digits.len() == 6 && digits.chars().all(|c| c.is_ascii_hexdigit()))
+        .and_then(|digits| i32::from_str_radix(digits, 16).ok())
         .map(LiveMessageColor::number_to_color)
-        .unwrap_or_else(|_| LiveMessageColor::white());
+        .unwrap_or_else(LiveMessageColor::white);
 
     Some(LiveMessage {
         message_type: LiveMessageType::Chat,
-        user_name: user_name.clone(),
+        user_name,
         user_id: tags.get("user-id").filter(|s| !s.is_empty()).cloned(),
         message: trailing.to_string(),
         data: None,

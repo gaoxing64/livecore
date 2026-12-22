@@ -75,7 +75,10 @@ pub(crate) async fn fetch_reflow_room(
 /// roomId -> webRid（Dart `_getWebRid`：正则抓页面里的 `webRid`，抓不到回退原值）。
 pub(crate) async fn resolve_web_rid(site: &DouyinSite, room_id: &str) -> String {
     let url = format!("{REFLOW_PAGE_URL}{room_id}");
-    match site.get_text(&url, Vec::new(), Vec::new()).await {
+    match site
+        .get_text(&url, Vec::new(), super::super::header::no_cache_headers())
+        .await
+    {
         Ok(html) => match web_rid_re()
             .captures(&html)
             .and_then(|c| c.get(1))

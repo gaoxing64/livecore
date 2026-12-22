@@ -30,13 +30,23 @@ pub const TTWID_HOST_URL: &str = "https://live.douyin.com";
 /// cookie 中 ttwid 的键名。
 pub const TTWID_KEY: &str = "ttwid";
 
-/// 基础三头（不含 cookie）。
-pub fn base_headers() -> Vec<(String, String)> {
+/// 强制越过 HTTP 缓存的请求头（对齐浏览器 `Ctrl+Shift+R`）。
+pub fn no_cache_headers() -> Vec<(String, String)> {
     vec![
+        ("Cache-Control".to_string(), "no-cache".to_string()),
+        ("Pragma".to_string(), "no-cache".to_string()),
+    ]
+}
+
+/// 基础请求头（不含 cookie，附带禁缓存头以越过中间 HTTP 缓存）。
+pub fn base_headers() -> Vec<(String, String)> {
+    let mut headers = vec![
         ("Authority".to_string(), DEFAULT_AUTHORITY.to_string()),
         ("Referer".to_string(), DEFAULT_REFERER.to_string()),
         ("User-Agent".to_string(), DEFAULT_USER_AGENT.to_string()),
-    ]
+    ];
+    headers.extend(no_cache_headers());
+    headers
 }
 
 /// 携带 cookie 的完整请求头。
@@ -234,12 +244,26 @@ mod tests {
     }
 
     #[test]
-    fn base_headers_are_the_three_dart_defaults() {
+    fn base_headers_include_defaults_and_no_cache() {
         let headers = base_headers();
-        assert_eq!(headers.len(), 3);
-        assert_eq!(headers[0], ("Authority".to_string(), DEFAULT_AUTHORITY.to_string()));
-        assert_eq!(headers[1], ("Referer".to_string(), DEFAULT_REFERER.to_string()));
-        assert_eq!(headers[2], ("User-Agent".to_string(), DEFAULT_USER_AGENT.to_string()));
+        assert_eq!(headers.len(), 5);
+        assert_eq!(
+            headers[0],
+            ("Authority".to_string(), DEFAULT_AUTHORITY.to_string())
+        );
+        assert_eq!(
+            headers[1],
+            ("Referer".to_string(), DEFAULT_REFERER.to_string())
+        );
+        assert_eq!(
+            headers[2],
+            ("User-Agent".to_string(), DEFAULT_USER_AGENT.to_string())
+        );
+        assert_eq!(
+            headers[3],
+            ("Cache-Control".to_string(), "no-cache".to_string())
+        );
+        assert_eq!(headers[4], ("Pragma".to_string(), "no-cache".to_string()));
     }
 
     #[test]

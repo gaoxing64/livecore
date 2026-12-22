@@ -26,10 +26,10 @@ pub const ACCOUNT_URL: &str = "https://live.douyin.com/webcast/user/me/";
 
 /// 注入凭证 / 配置（同步）。
 pub(crate) fn set_site_attrs(site: &DouyinSite, data: &str) -> Result<(), SliveError> {
-    // 空串 = 未登录账号的 credential（App `accountLogin` 既有路径：有账号记录但
-    // credential 为空时会把空串注入进来）。空串不是合法 JSON，且会把上一次的
-    // 有效 attrs 覆盖成空 —— 这里显式短路为 Ok（语义：清空注入）。
+    // 空串 = 清空已注入凭证（同时清空 ttwid_cookie，见 `DouyinSite::set_cookie`）。
     if data.trim().is_empty() {
+        site.set_cookie("");
+        crate::logging::log_credential_injected("cookie", "");
         return Ok(());
     }
 

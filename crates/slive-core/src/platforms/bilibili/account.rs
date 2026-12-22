@@ -25,10 +25,10 @@ const ACCOUNT_INFO_URL: &str = "https://api.bilibili.com/x/member/web/account";
 
 /// 注入站点属性（当前仅消费 `cookie`）。
 pub(crate) fn set_site_attrs(site: &BilibiliSite, data: &str) -> Result<(), SliveError> {
-    // 空串 = 未登录账号的 credential（App `accountLogin` 既有路径：有账号记录但
-    // credential 为空时会把空串注入进来）。空串不是合法 JSON，且会把上一次的
-    // 有效 attrs 覆盖成空 —— 这里显式短路为 Ok（语义：清空注入）。
+    // 空串 = 清空已注入凭证（避免旧登录态残留）。
     if data.trim().is_empty() {
+        site.set_cookie("");
+        crate::logging::log_credential_injected("cookie", "");
         return Ok(());
     }
 

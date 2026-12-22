@@ -70,7 +70,7 @@ impl DouyuPost for ReqwestDouyuPost {
             .body(request.body.clone())
             .send()
             .await
-            .map_err(|e| SliveError::network(e.to_string()))?;
+            .map_err(|e| SliveError::network(crate::logging::sanitize_reqwest_error(&e)))?;
 
         let status = response.status().as_u16();
         let set_cookie = response
@@ -83,7 +83,12 @@ impl DouyuPost for ReqwestDouyuPost {
         let text = response
             .text()
             .await
-            .map_err(|e| SliveError::network(format!("读取响应体失败: {e}")))?;
+            .map_err(|e| {
+                SliveError::network(format!(
+                    "读取响应体失败: {}",
+                    crate::logging::sanitize_reqwest_error(&e)
+                ))
+            })?;
 
         if !(200..400).contains(&status) {
             return Err(SliveError::Http {

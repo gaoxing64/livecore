@@ -33,10 +33,12 @@ const QR_EXPIRE_SECS: i64 = 300;
 ///
 /// 非法 JSON -> [`SliveError::InvalidInput`]（对齐 Spec J-5）；JSON 合法但缺键 -> **保留旧值**。
 pub(crate) fn set_site_attrs(site: &DouyuSite, data: &str) -> Result<(), SliveError> {
-    // 空串 = 未登录账号的 credential（App `accountLogin` 既有路径：有账号记录但
-    // credential 为空时会把空串注入进来）。空串不是合法 JSON，且会把上一次的
-    // 有效 attrs 覆盖成空 —— 这里显式短路为 Ok（语义：清空注入）。
+    // 空串 = 清空已注入凭证并重置为游客默认 dy_did。
     if data.trim().is_empty() {
+        site.set_cookie("");
+        site.set_dy_did(DEFAULT_DY_DID);
+        site.set_ltp0("");
+        crate::logging::log_credential_injected("cookie", "");
         return Ok(());
     }
 
@@ -52,7 +54,7 @@ pub(crate) fn set_site_attrs(site: &DouyuSite, data: &str) -> Result<(), SliveEr
         crate::logging::log_credential_injected("cookie", cookie);
     }
     if let Some(did) = object.get("dy_did").and_then(Value::as_str) {
-        site.set_dy_did(did);
+        site.set_dy_did(if did.trim().is_empty() { DEFAULT_DY_DID } else { did });
     }
     if let Some(ltp0) = object.get("LTP0").and_then(Value::as_str) {
         site.set_ltp0(ltp0);
@@ -209,6 +211,9 @@ pub(crate) async fn get_account_info(
         credential: credential.to_string(),
         is_valid: false,
     };
+    let prev_cookie = site.cookie();
+    let prev_did = site.dy_did();
+    let prev_ltp0 = site.ltp0();
     if set_site_attrs(site, credential).is_err() {
         return Ok(result);
     }
@@ -216,9 +221,15 @@ pub(crate) async fn get_account_info(
     let did = site.dy_did();
     let ltp0 = site.ltp0();
     let Ok(new_cookie) = refresh_cookie(site, &did, &ltp0, &site.cookie()).await else {
+        site.set_cookie(&prev_cookie);
+        site.set_dy_did(&prev_did);
+        site.set_ltp0(&prev_ltp0);
         return Ok(result);
     };
     if new_cookie.is_empty() {
+        site.set_cookie(&prev_cookie);
+        site.set_dy_did(&prev_did);
+        site.set_ltp0(&prev_ltp0);
         return Ok(result);
     }
     site.set_cookie(&new_cookie);

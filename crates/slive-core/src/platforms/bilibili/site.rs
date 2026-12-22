@@ -85,9 +85,16 @@ impl BilibiliSite {
         self.lock().cookie.clone()
     }
 
-    /// 写入 cookie（`set_site_attrs` 使用）。
+    /// 写入 cookie（`set_site_attrs` 使用）；清空时一并清除缓存的身份状态。
     pub fn set_cookie(&self, cookie: &str) {
-        self.lock().cookie = cookie.to_string();
+        let mut s = self.lock();
+        s.cookie = cookie.to_string();
+        if cookie.trim().is_empty() {
+            s.user_id = 0;
+            s.buvid3.clear();
+            s.buvid4.clear();
+            s.access_id = None;
+        }
     }
 
     /// 站点 user_id（供 IP-2 弹幕 uid 配对）。

@@ -107,8 +107,12 @@ impl PostBytesTransport for ReqwestPostTransport {
         let mut builder = self
             .client
             .post(
-                reqwest::Url::parse(&request.url)
-                    .map_err(|e| SliveError::invalid_input(format!("非法 URL({}): {e}", request.url)))?,
+                reqwest::Url::parse(&request.url).map_err(|e| {
+                    SliveError::invalid_input(format!(
+                        "非法 URL({}): {e}",
+                        crate::logging::redact_url(&request.url)
+                    ))
+                })?,
             )
             .body(request.body.clone())
             // TUP 是二进制协议，必须显式覆盖 reqwest 对 Vec<u8> 的默认 JSON 推断
@@ -117,12 +121,20 @@ impl PostBytesTransport for ReqwestPostTransport {
             builder = builder.header(key.as_str(), value.as_str());
         }
 
-        let response = builder.send().await.map_err(|e| SliveError::network(e.to_string()))?;
+        let response = builder
+            .send()
+            .await
+            .map_err(|e| SliveError::network(crate::logging::sanitize_reqwest_error(&e)))?;
         let status = response.status().as_u16();
         let bytes = response
             .bytes()
             .await
-            .map_err(|e| SliveError::network(format!("读取响应体失败: {e}")))?;
+            .map_err(|e| {
+                SliveError::network(format!(
+                    "读取响应体失败: {}",
+                    crate::logging::sanitize_reqwest_error(&e)
+                ))
+            })?;
         if !(200..400).contains(&status) {
             return Err(SliveError::Http {
                 status,

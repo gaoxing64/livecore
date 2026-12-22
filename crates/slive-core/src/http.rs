@@ -101,12 +101,17 @@ pub trait HttpTransport: Send + Sync {
             .body(body.to_string())
             .send()
             .await
-            .map_err(|e| SliveError::network(e.to_string()))?;
+            .map_err(|e| SliveError::network(crate::logging::sanitize_reqwest_error(&e)))?;
         let status = response.status().as_u16();
         let bytes = response
             .bytes()
             .await
-            .map_err(|e| SliveError::network(format!("读取响应体失败: {e}")))?;
+            .map_err(|e| {
+                SliveError::network(format!(
+                    "读取响应体失败: {}",
+                    crate::logging::sanitize_reqwest_error(&e)
+                ))
+            })?;
         let text = String::from_utf8_lossy(&bytes).into_owned();
         if !(200..400).contains(&status) {
             return Err(SliveError::Http {
@@ -154,7 +159,7 @@ fn build_client_with_pool_limit(max_idle_per_host: Option<usize>) -> reqwest::Cl
     match std::env::var("SLIVE_PROXY_URL") {
         Ok(raw) if !raw.trim().is_empty() => match reqwest::Proxy::all(raw.trim()) {
             Ok(proxy) => builder = builder.proxy(proxy),
-            Err(e) => log::warn!("忽略非法 SLIVE_PROXY_URL: {e}"),
+            Err(_) => log::warn!("忽略非法 SLIVE_PROXY_URL"),
         },
         _ => builder = builder.no_proxy(),
     }
@@ -179,8 +184,12 @@ impl Default for ReqwestTransport {
 #[async_trait]
 impl HttpTransport for ReqwestTransport {
     async fn get(&self, request: &HttpRequest) -> Result<HttpReply, SliveError> {
-        let mut url = reqwest::Url::parse(&request.url)
-            .map_err(|e| SliveError::invalid_input(format!("非法 URL({}): {e}", request.url)))?;
+        let mut url = reqwest::Url::parse(&request.url).map_err(|e| {
+            SliveError::invalid_input(format!(
+                "非法 URL({}): {e}",
+                crate::logging::redact_url(&request.url)
+            ))
+        })?;
         if !request.query.is_empty() {
             let mut pairs = url.query_pairs_mut();
             for (key, value) in &request.query {
@@ -196,7 +205,7 @@ impl HttpTransport for ReqwestTransport {
         let response = builder
             .send()
             .await
-            .map_err(|e| SliveError::network(e.to_string()))?;
+            .map_err(|e| SliveError::network(crate::logging::sanitize_reqwest_error(&e)))?;
 
         let status = response.status().as_u16();
         let set_cookie = response
@@ -211,7 +220,12 @@ impl HttpTransport for ReqwestTransport {
         let bytes = response
             .bytes()
             .await
-            .map_err(|e| SliveError::network(format!("读取响应体失败: {e}")))?;
+            .map_err(|e| {
+                SliveError::network(format!(
+                    "读取响应体失败: {}",
+                    crate::logging::sanitize_reqwest_error(&e)
+                ))
+            })?;
         let text = String::from_utf8_lossy(&bytes).into_owned();
 
         if !(200..400).contains(&status) {

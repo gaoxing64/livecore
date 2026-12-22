@@ -123,8 +123,15 @@ impl DouyuSite {
     }
 
     /// 写入 cookie（`set_site_attrs` / 刷新成功后回填）。
+    ///
+    /// cookie 变化时同步清空 `enc_key` 缓存：游客态与登录态下发的加密参数不同，
+    /// 复用旧会话缓存会导致 `getH5PlayV1` 鉴权失败。
     pub fn set_cookie(&self, cookie: &str) {
-        self.lock().cookie = cookie.to_string();
+        let mut s = self.lock();
+        if s.cookie != cookie {
+            s.cookie = cookie.to_string();
+            s.enc_key = None;
+        }
     }
 
     /// 当前 `dy_did`（未登录为 [`DEFAULT_DY_DID`]）。
@@ -132,10 +139,14 @@ impl DouyuSite {
         self.lock().dy_did.clone()
     }
 
-    /// 写入 `dy_did`。
+    /// 写入 `dy_did`（变化时清空 `enc_key` 缓存）。
     pub fn set_dy_did(&self, did: &str) {
         if !did.is_empty() {
-            self.lock().dy_did = did.to_string();
+            let mut s = self.lock();
+            if s.dy_did != did {
+                s.dy_did = did.to_string();
+                s.enc_key = None;
+            }
         }
     }
 
@@ -154,9 +165,27 @@ impl DouyuSite {
         self.lock().enc_key.clone()
     }
 
+    /// 读取 `(cookie, dy_did)` 会话快照（用于避免在途 `getEncryption` 回填旧缓存）。
+    pub(crate) fn session_snapshot(&self) -> (String, String) {
+        let s = self.lock();
+        (s.cookie.clone(), s.dy_did.clone())
+    }
+
     /// 写入加密密钥缓存。
     pub fn set_enc_key(&self, key: super::sign::EncKey) {
         self.lock().enc_key = Some(key);
+    }
+
+    /// 仅当当前 `(cookie, dy_did)` 仍与 [expected] 一致时写入加密密钥缓存。
+    pub(crate) fn set_enc_key_if_matches(
+        &self,
+        expected: &(String, String),
+        key: super::sign::EncKey,
+    ) {
+        let mut s = self.lock();
+        if s.cookie == expected.0 && s.dy_did == expected.1 {
+            s.enc_key = Some(key);
+        }
     }
 
     /// 带自定义头发起 GET 并解析 JSON。
@@ -344,6 +373,46 @@ mod tests {
         assert_eq!(s.ltp0(), "LTP1");
         s.set_dy_did("");
         assert_eq!(s.dy_did(), "DID-X", "空 did 不覆盖已有值");
+    }
+
+    #[test]
+    fn credential_changes_invalidate_enc_key_only_when_value_changes() {
+        let s = site();
+        let key = crate::platforms::douyu::sign::EncKey {
+            rand_str: "R".into(),
+            key: "K".into(),
+            enc_time: 1,
+            is_special: false,
+            enc_data: "E".into(),
+            expire_at: 2_000_000_000,
+        };
+
+        s.set_enc_key(key.clone());
+        s.set_cookie("");
+        assert!(s.enc_key_cached().is_some(), "相同 cookie 不应清空 enc_key");
+
+        s.set_cookie("acf_uid=u1");
+        assert!(s.enc_key_cached().is_none(), "cookie 变更必须清空 enc_key");
+
+        s.set_enc_key(key.clone());
+        s.set_cookie("acf_uid=u1");
+        assert!(s.enc_key_cached().is_some(), "重复写入相同 cookie 不应清空 enc_key");
+
+        s.set_dy_did("");
+        assert!(s.enc_key_cached().is_some(), "空 did 被忽略时不应清空 enc_key");
+
+        s.set_dy_did("DID-NEW");
+        assert!(s.enc_key_cached().is_none(), "dy_did 变更必须清空 enc_key");
+
+        let stale = s.session_snapshot();
+        s.set_cookie("");
+        assert!(s.enc_key_cached().is_none());
+        s.set_enc_key_if_matches(&stale, key.clone());
+        assert!(s.enc_key_cached().is_none(), "会话已变时不得回填在途旧 enc_key");
+
+        let current = s.session_snapshot();
+        s.set_enc_key_if_matches(&current, key);
+        assert!(s.enc_key_cached().is_some(), "会话一致时应正常写入 enc_key");
     }
 
     #[tokio::test]

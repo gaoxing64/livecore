@@ -105,8 +105,18 @@ impl DouyinSite {
     }
 
     /// 写入注入的 cookie（空串 = 移除，对齐 Dart `headers.remove('cookie')`）。
+    ///
+    /// 清空 cookie 或新 cookie 自带 `ttwid` 时同步清空旧的 `ttwid_cookie`，
+    /// 防止此前缓存的游客 `ttwid` 继续前置拼接到新的登录 cookie 前面。
+    /// 若新 cookie 未带 `ttwid`，保留已有 `ttwid_cookie` 供前置拼接（兼容既有 AC）。
     pub fn set_cookie(&self, cookie: &str) {
-        self.lock().cookie = cookie.to_string();
+        let mut s = self.lock();
+        if s.cookie != cookie {
+            s.cookie = cookie.to_string();
+            if cookie.is_empty() || contains_ttwid_cookie(cookie) {
+                s.ttwid_cookie.clear();
+            }
+        }
     }
 
     /// hls 是否优先。
@@ -281,6 +291,42 @@ mod tests {
     }
 
     #[test]
+    fn changing_cookie_clears_cached_ttwid_when_replaced_or_cleared() {
+        let site = DouyinSite::new();
+        site.merge_ttwid("ttwid=guest");
+        assert_eq!(site.header_cookie(), "ttwid=guest");
+
+        site.set_site_attrs(r#"{"cookie":"ttwid=user; sessionid=abc"}"#)
+            .expect("注入登录 cookie");
+        assert_eq!(
+            site.header_cookie(),
+            "ttwid=user; sessionid=abc",
+            "新 cookie 自带 ttwid 时不得保留旧游客 ttwid 前缀"
+        );
+
+        site.merge_ttwid("ttwid=fresh");
+        site.set_site_attrs(r#"{"cookie":"ttwid=user; sessionid=abc"}"#)
+            .expect("重复注入相同 cookie");
+        assert_eq!(
+            site.header_cookie(),
+            "ttwid=fresh; ttwid=user; sessionid=abc",
+            "相同 cookie 不应清空已缓存的 ttwid"
+        );
+
+        site.set_site_attrs(r#"{"cookie":""}"#).expect("清空 cookie");
+        assert_eq!(site.header_cookie(), "", "清空 cookie 后应同时移除 ttwid 缓存");
+
+        site.merge_ttwid("ttwid=guest2");
+        site.set_site_attrs(r#"{"cookie":"my_ttwid=ignored; odin_tt=1"}"#)
+            .expect("非 ttwid 键不应触发清空");
+        assert_eq!(
+            site.header_cookie(),
+            "ttwid=guest2; my_ttwid=ignored; odin_tt=1",
+            "应按键名精确匹配 ttwid，避免子串误判"
+        );
+    }
+
+    #[test]
     fn empty_cookie_removes_injected_value_but_keeps_ttwid() {
         let site = DouyinSite::new();
         site.set_site_attrs(r#"{"cookie":"a=1"}"#).expect("注入");
@@ -321,6 +367,14 @@ mod tests {
             Vec::new()
         );
     }
+}
+
+fn contains_ttwid_cookie(cookie: &str) -> bool {
+    cookie.split(';').any(|part| {
+        part.trim()
+            .split_once('=')
+            .is_some_and(|(key, _)| key.trim() == super::header::TTWID_KEY)
+    })
 }
 
 use crate::platforms::macros::impl_live_site;

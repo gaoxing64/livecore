@@ -54,12 +54,13 @@ pub async fn ensure_enc_key(site: &DouyuSite) -> Result<(), SliveError> {
             return Ok(());
         }
     }
-    let query = vec![("did".to_string(), site.dy_did())];
+    let session = site.session_snapshot();
+    let query = vec![("did".to_string(), session.1.clone())];
     let value = site
         .get_json_with(
             ENC_URL,
             query,
-            request_header(site, "", &site.cookie(), false),
+            request_header(site, "", &session.0, false),
         )
         .await?;
     // 业务错误码优先判定：斗鱼用 `error` 而非 `code`（QA 夹具 error=1001「系统繁忙」）
@@ -79,7 +80,7 @@ pub async fn ensure_enc_key(site: &DouyuSite) -> Result<(), SliveError> {
         enc_data: string_field(data, "enc_data"),
         expire_at: site.now_secs() + ENC_CACHE_TTL_SECS,
     };
-    site.set_enc_key(key);
+    site.set_enc_key_if_matches(&session, key);
     Ok(())
 }
 
@@ -235,6 +236,32 @@ mod tests {
         time.advance(5 * 60 + 1);
         build_sign(&s, "3", 0, "hw-h5").await.expect("过期后重新签名");
         assert_eq!(mock.request_count("getEncryption"), 2, "过期后回源");
+    }
+
+    #[tokio::test]
+    async fn enc_key_refetches_after_cookie_or_did_change() {
+        let mock = Arc::new(MockTransport::new());
+        mock.stub("getEncryption", ENC_FIXTURE);
+        let s = site(&mock);
+
+        build_sign(&s, "1", 0, "hw-h5").await.expect("游客态首次签名");
+        assert_eq!(mock.request_count("getEncryption"), 1);
+
+        s.set_cookie("acf_uid=u1");
+        build_sign(&s, "1", 0, "hw-h5").await.expect("登录后应重新取密钥");
+        assert_eq!(mock.request_count("getEncryption"), 2);
+
+        s.set_cookie("acf_uid=u1");
+        build_sign(&s, "1", 0, "hw-h5").await.expect("相同 cookie 继续命中缓存");
+        assert_eq!(mock.request_count("getEncryption"), 2);
+
+        s.set_dy_did("DID-2");
+        build_sign(&s, "1", 0, "hw-h5").await.expect("切换 dy_did 后应重新取密钥");
+        assert_eq!(mock.request_count("getEncryption"), 3);
+
+        s.set_cookie("");
+        build_sign(&s, "1", 0, "hw-h5").await.expect("清空 cookie 回游客态应重新取密钥");
+        assert_eq!(mock.request_count("getEncryption"), 4);
     }
 
     #[tokio::test]

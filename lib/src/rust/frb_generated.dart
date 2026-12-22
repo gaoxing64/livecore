@@ -87,7 +87,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 352676654;
+  int get rustContentHash => -1244632761;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -626,6 +626,18 @@ abstract class RustLibApi extends BaseApi {
 
   void crateApiSliveTwitchDanmakuTwitchDanmakuConnectionStop({
     required TwitchDanmakuConnection that,
+  });
+
+  DouyinQrConfig crateApiSliveDouyinDouyinQrConfig();
+
+  String crateApiSliveDouyinDouyinQrInterceptScript();
+
+  DouyinCookieResult crateApiSliveDouyinDouyinQrMergeCookies({
+    required List<DouyinCookieInput> cookies,
+  });
+
+  DouyinQrEvent crateApiSliveDouyinDouyinQrParseEvent({
+    required String rawJson,
   });
 
   List<String> crateApiSlivePlayHostOrderOfLines({
@@ -4875,6 +4887,128 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  DouyinQrConfig crateApiSliveDouyinDouyinQrConfig() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 113,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_douyin_qr_config,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSliveDouyinDouyinQrConfigConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSliveDouyinDouyinQrConfigConstMeta =>
+      const TaskConstMeta(
+        debugName: "douyin_qr_config",
+        argNames: [],
+      );
+
+  @override
+  String crateApiSliveDouyinDouyinQrInterceptScript() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 114,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSliveDouyinDouyinQrInterceptScriptConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSliveDouyinDouyinQrInterceptScriptConstMeta =>
+      const TaskConstMeta(
+        debugName: "douyin_qr_intercept_script",
+        argNames: [],
+      );
+
+  @override
+  DouyinCookieResult crateApiSliveDouyinDouyinQrMergeCookies({
+    required List<DouyinCookieInput> cookies,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_douyin_cookie_input(cookies, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 115,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_douyin_cookie_result,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSliveDouyinDouyinQrMergeCookiesConstMeta,
+        argValues: [cookies],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSliveDouyinDouyinQrMergeCookiesConstMeta =>
+      const TaskConstMeta(
+        debugName: "douyin_qr_merge_cookies",
+        argNames: ["cookies"],
+      );
+
+  @override
+  DouyinQrEvent crateApiSliveDouyinDouyinQrParseEvent({
+    required String rawJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(rawJson, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 116,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_douyin_qr_event,
+          decodeErrorData: sse_decode_core_error,
+        ),
+        constMeta: kCrateApiSliveDouyinDouyinQrParseEventConstMeta,
+        argValues: [rawJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSliveDouyinDouyinQrParseEventConstMeta =>
+      const TaskConstMeta(
+        debugName: "douyin_qr_parse_event",
+        argNames: ["rawJson"],
+      );
+
+  @override
   List<String> crateApiSlivePlayHostOrderOfLines({
     required List<PlayLine> lines,
   }) {
@@ -4886,7 +5020,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 113,
+            funcId: 117,
           )!;
         },
         codec: SseCodec(
@@ -4915,7 +5049,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 114,
+            funcId: 118,
             port: port_,
           );
         },
@@ -4955,7 +5089,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 115,
+            funcId: 119,
             port: port_,
           );
         },
@@ -4992,7 +5126,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 116,
+            funcId: 120,
           )!;
         },
         codec: SseCodec(
@@ -5026,7 +5160,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 117,
+            funcId: 121,
           )!;
         },
         codec: SseCodec(
@@ -5559,6 +5693,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
   LiveMessage dco_decode_box_live_message(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_live_message(raw);
@@ -5588,6 +5728,81 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       windowCount: dco_decode_u_32(arr[2]),
       isNew: dco_decode_bool(arr[3]),
     );
+  }
+
+  @protected
+  DouyinCookieInput dco_decode_douyin_cookie_input(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return DouyinCookieInput(
+      name: dco_decode_String(arr[0]),
+      value: dco_decode_String(arr[1]),
+      domain: dco_decode_String(arr[2]),
+    );
+  }
+
+  @protected
+  DouyinCookieResult dco_decode_douyin_cookie_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return DouyinCookieResult(
+      hasLoginCookie: dco_decode_bool(arr[0]),
+      cookieHeader: dco_decode_String(arr[1]),
+      credentialJson: dco_decode_String(arr[2]),
+      presentKeys: dco_decode_list_String(arr[3]),
+    );
+  }
+
+  @protected
+  DouyinQrConfig dco_decode_douyin_qr_config(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
+    return DouyinQrConfig(
+      entryUrl: dco_decode_String(arr[0]),
+      fallbackEntryUrls: dco_decode_list_String(arr[1]),
+      cookieVerifyUrl: dco_decode_String(arr[2]),
+      cookieDomains: dco_decode_list_String(arr[3]),
+      cookieUrls: dco_decode_list_String(arr[4]),
+      loginCookieKeys: dco_decode_list_String(arr[5]),
+      extraCookieKeys: dco_decode_list_String(arr[6]),
+      getQrcodePath: dco_decode_String(arr[7]),
+      checkQrconnectPath: dco_decode_String(arr[8]),
+      pollIntervalMs: dco_decode_u_32(arr[9]),
+      rateLimitBackoffSecs: dco_decode_u_32(arr[10]),
+      verificationKeywords: dco_decode_list_String(arr[11]),
+      verificationIframePatterns: dco_decode_list_String(arr[12]),
+      bridgeHandlerName: dco_decode_String(arr[13]),
+    );
+  }
+
+  @protected
+  DouyinQrEvent dco_decode_douyin_qr_event(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return DouyinQrEvent(
+      kind: dco_decode_douyin_qr_event_kind(arr[0]),
+      qrcodeBase64: dco_decode_opt_String(arr[1]),
+      qrcodeIndexUrl: dco_decode_opt_String(arr[2]),
+      expireAt: dco_decode_opt_box_autoadd_i_64(arr[3]),
+      redirectUrl: dco_decode_opt_String(arr[4]),
+      errorCode: dco_decode_opt_box_autoadd_i_64(arr[5]),
+      retryAfterSecs: dco_decode_opt_box_autoadd_u_32(arr[6]),
+      message: dco_decode_String(arr[7]),
+    );
+  }
+
+  @protected
+  DouyinQrEventKind dco_decode_douyin_qr_event_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return DouyinQrEventKind.values[raw as int];
   }
 
   @protected
@@ -5624,6 +5839,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<DanmakuMergeGroup> dco_decode_list_danmaku_merge_group(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_danmaku_merge_group).toList();
+  }
+
+  @protected
+  List<DouyinCookieInput> dco_decode_list_douyin_cookie_input(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_douyin_cookie_input).toList();
   }
 
   @protected
@@ -5983,6 +6204,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LiveMessageData? dco_decode_opt_box_autoadd_live_message_data(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_live_message_data(raw);
+  }
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
   }
 
   @protected
@@ -6608,6 +6835,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
   LiveMessage sse_decode_box_live_message(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_live_message(deserializer));
@@ -6636,6 +6869,105 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       windowCount: var_windowCount,
       isNew: var_isNew,
     );
+  }
+
+  @protected
+  DouyinCookieInput sse_decode_douyin_cookie_input(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_value = sse_decode_String(deserializer);
+    var var_domain = sse_decode_String(deserializer);
+    return DouyinCookieInput(
+      name: var_name,
+      value: var_value,
+      domain: var_domain,
+    );
+  }
+
+  @protected
+  DouyinCookieResult sse_decode_douyin_cookie_result(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_hasLoginCookie = sse_decode_bool(deserializer);
+    var var_cookieHeader = sse_decode_String(deserializer);
+    var var_credentialJson = sse_decode_String(deserializer);
+    var var_presentKeys = sse_decode_list_String(deserializer);
+    return DouyinCookieResult(
+      hasLoginCookie: var_hasLoginCookie,
+      cookieHeader: var_cookieHeader,
+      credentialJson: var_credentialJson,
+      presentKeys: var_presentKeys,
+    );
+  }
+
+  @protected
+  DouyinQrConfig sse_decode_douyin_qr_config(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_entryUrl = sse_decode_String(deserializer);
+    var var_fallbackEntryUrls = sse_decode_list_String(deserializer);
+    var var_cookieVerifyUrl = sse_decode_String(deserializer);
+    var var_cookieDomains = sse_decode_list_String(deserializer);
+    var var_cookieUrls = sse_decode_list_String(deserializer);
+    var var_loginCookieKeys = sse_decode_list_String(deserializer);
+    var var_extraCookieKeys = sse_decode_list_String(deserializer);
+    var var_getQrcodePath = sse_decode_String(deserializer);
+    var var_checkQrconnectPath = sse_decode_String(deserializer);
+    var var_pollIntervalMs = sse_decode_u_32(deserializer);
+    var var_rateLimitBackoffSecs = sse_decode_u_32(deserializer);
+    var var_verificationKeywords = sse_decode_list_String(deserializer);
+    var var_verificationIframePatterns = sse_decode_list_String(deserializer);
+    var var_bridgeHandlerName = sse_decode_String(deserializer);
+    return DouyinQrConfig(
+      entryUrl: var_entryUrl,
+      fallbackEntryUrls: var_fallbackEntryUrls,
+      cookieVerifyUrl: var_cookieVerifyUrl,
+      cookieDomains: var_cookieDomains,
+      cookieUrls: var_cookieUrls,
+      loginCookieKeys: var_loginCookieKeys,
+      extraCookieKeys: var_extraCookieKeys,
+      getQrcodePath: var_getQrcodePath,
+      checkQrconnectPath: var_checkQrconnectPath,
+      pollIntervalMs: var_pollIntervalMs,
+      rateLimitBackoffSecs: var_rateLimitBackoffSecs,
+      verificationKeywords: var_verificationKeywords,
+      verificationIframePatterns: var_verificationIframePatterns,
+      bridgeHandlerName: var_bridgeHandlerName,
+    );
+  }
+
+  @protected
+  DouyinQrEvent sse_decode_douyin_qr_event(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_douyin_qr_event_kind(deserializer);
+    var var_qrcodeBase64 = sse_decode_opt_String(deserializer);
+    var var_qrcodeIndexUrl = sse_decode_opt_String(deserializer);
+    var var_expireAt = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_redirectUrl = sse_decode_opt_String(deserializer);
+    var var_errorCode = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_retryAfterSecs = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_message = sse_decode_String(deserializer);
+    return DouyinQrEvent(
+      kind: var_kind,
+      qrcodeBase64: var_qrcodeBase64,
+      qrcodeIndexUrl: var_qrcodeIndexUrl,
+      expireAt: var_expireAt,
+      redirectUrl: var_redirectUrl,
+      errorCode: var_errorCode,
+      retryAfterSecs: var_retryAfterSecs,
+      message: var_message,
+    );
+  }
+
+  @protected
+  DouyinQrEventKind sse_decode_douyin_qr_event_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return DouyinQrEventKind.values[inner];
   }
 
   @protected
@@ -6686,6 +7018,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <DanmakuMergeGroup>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_danmaku_merge_group(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<DouyinCookieInput> sse_decode_list_douyin_cookie_input(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <DouyinCookieInput>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_douyin_cookie_input(deserializer));
     }
     return ans_;
   }
@@ -7157,6 +7503,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_live_message_data(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_32(deserializer));
     } else {
       return null;
     }
@@ -7840,6 +8197,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_live_message(LiveMessage self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_live_message(self, serializer);
@@ -7862,6 +8225,76 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.firstIndex, serializer);
     sse_encode_u_32(self.windowCount, serializer);
     sse_encode_bool(self.isNew, serializer);
+  }
+
+  @protected
+  void sse_encode_douyin_cookie_input(
+    DouyinCookieInput self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.value, serializer);
+    sse_encode_String(self.domain, serializer);
+  }
+
+  @protected
+  void sse_encode_douyin_cookie_result(
+    DouyinCookieResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.hasLoginCookie, serializer);
+    sse_encode_String(self.cookieHeader, serializer);
+    sse_encode_String(self.credentialJson, serializer);
+    sse_encode_list_String(self.presentKeys, serializer);
+  }
+
+  @protected
+  void sse_encode_douyin_qr_config(
+    DouyinQrConfig self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.entryUrl, serializer);
+    sse_encode_list_String(self.fallbackEntryUrls, serializer);
+    sse_encode_String(self.cookieVerifyUrl, serializer);
+    sse_encode_list_String(self.cookieDomains, serializer);
+    sse_encode_list_String(self.cookieUrls, serializer);
+    sse_encode_list_String(self.loginCookieKeys, serializer);
+    sse_encode_list_String(self.extraCookieKeys, serializer);
+    sse_encode_String(self.getQrcodePath, serializer);
+    sse_encode_String(self.checkQrconnectPath, serializer);
+    sse_encode_u_32(self.pollIntervalMs, serializer);
+    sse_encode_u_32(self.rateLimitBackoffSecs, serializer);
+    sse_encode_list_String(self.verificationKeywords, serializer);
+    sse_encode_list_String(self.verificationIframePatterns, serializer);
+    sse_encode_String(self.bridgeHandlerName, serializer);
+  }
+
+  @protected
+  void sse_encode_douyin_qr_event(
+    DouyinQrEvent self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_douyin_qr_event_kind(self.kind, serializer);
+    sse_encode_opt_String(self.qrcodeBase64, serializer);
+    sse_encode_opt_String(self.qrcodeIndexUrl, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.expireAt, serializer);
+    sse_encode_opt_String(self.redirectUrl, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.errorCode, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.retryAfterSecs, serializer);
+    sse_encode_String(self.message, serializer);
+  }
+
+  @protected
+  void sse_encode_douyin_qr_event_kind(
+    DouyinQrEventKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -7906,6 +8339,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_danmaku_merge_group(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_douyin_cookie_input(
+    List<DouyinCookieInput> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_douyin_cookie_input(item, serializer);
     }
   }
 
@@ -8306,6 +8751,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_live_message_data(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_32(self, serializer);
     }
   }
 

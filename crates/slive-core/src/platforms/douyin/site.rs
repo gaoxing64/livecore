@@ -243,17 +243,17 @@ impl DouyinSite {
         super::account::set_site_attrs(self, data)
     }
 
-    /// 登录二维码（抖音不支持扫码登录）。
+    /// 登录二维码（抖音需通过官方登录页宿主完成，请使用 `qr_login` / `DouyinQrProtocol`）。
     pub async fn get_qr_code(&self) -> Result<QrCode, SliveError> {
         Err(SliveError::NotFound(
-            "抖音不支持扫码登录，请手动配置 cookie".to_string(),
+            "抖音扫码登录需通过官方登录页宿主完成，请使用 DouyinQrProtocol".to_string(),
         ))
     }
 
-    /// 扫码轮询（抖音不支持扫码登录）。
+    /// 扫码轮询（抖音需通过官方登录页宿主完成，请使用 `qr_login` / `DouyinQrProtocol`）。
     pub async fn get_qr_poll_result(&self, _qrcode_key: String) -> Result<QrPollResult, SliveError> {
         Err(SliveError::NotFound(
-            "抖音不支持扫码登录，请手动配置 cookie".to_string(),
+            "抖音扫码登录需通过官方登录页宿主完成，请使用 DouyinQrProtocol".to_string(),
         ))
     }
 

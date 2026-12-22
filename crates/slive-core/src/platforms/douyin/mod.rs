@@ -17,6 +17,7 @@ pub mod danmaku;
 pub mod detail;
 pub mod header;
 pub mod play;
+pub mod qr_login;
 pub mod rooms;
 pub mod search;
 pub mod signature;

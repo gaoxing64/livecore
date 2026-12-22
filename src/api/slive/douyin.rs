@@ -154,6 +154,34 @@ impl LiveDouyinSite {
     }
 }
 
+/// 抖音扫码登录配置（单一协议真源）。
+#[frb(sync)]
+pub fn douyin_qr_config() -> crate::api::slive::models::DouyinQrConfig {
+    slive_core::platforms::douyin::qr_login::qr_login_config()
+}
+
+/// 生成供 InAppWebView / WebKitGTK 注入的 `documentStart` 拦截脚本。
+#[frb(sync)]
+pub fn douyin_qr_intercept_script() -> String {
+    slive_core::platforms::douyin::qr_login::build_intercept_script()
+}
+
+/// 解析 WebView JS 桥接层上报的原始 JSON 事件。
+#[frb(sync)]
+pub fn douyin_qr_parse_event(
+    raw_json: String,
+) -> Result<crate::api::slive::models::DouyinQrEvent, CoreError> {
+    slive_core::platforms::douyin::qr_login::parse_qr_event(&raw_json).map_err(CoreError::from)
+}
+
+/// 按域名优先级去重合并抖音 Cookie（含 `HttpOnly`），过滤空值与 `'deleted'`。
+#[frb(sync)]
+pub fn douyin_qr_merge_cookies(
+    cookies: Vec<crate::api::slive::models::DouyinCookieInput>,
+) -> crate::api::slive::models::DouyinCookieResult {
+    slive_core::platforms::douyin::qr_login::merge_cookies(&cookies)
+}
+
 /// 抖音弹幕连接句柄（FRB opaque）：**每实例一份**，持有本会话的停止信号。
 ///
 /// 2026-10-18 修复多开异常：旧实现用全局单例 `active_stop` 登记「当前会话」，

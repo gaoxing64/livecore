@@ -7,6 +7,7 @@ export 'src/bridge/rust_bilibili_site.dart';
 export 'src/bridge/rust_douyu_site.dart';
 export 'src/bridge/rust_huya_site.dart';
 export 'src/bridge/rust_douyin_site.dart';
+export 'src/bridge/rust_douyin_qr.dart';
 export 'src/bridge/rust_twitch_site.dart';
 export 'src/bridge/rust_play_lines.dart';
 // FRB 生成物公共面：RustLib（init）、DanmakuMask、CoreError

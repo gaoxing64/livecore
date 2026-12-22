@@ -13,7 +13,10 @@ pub mod play;
 pub mod result;
 pub mod room;
 
-pub use account::{AccountInfo, QrCode, QrPollResult, QrStatus};
+pub use account::{
+    AccountInfo, DouyinCookieInput, DouyinCookieResult, DouyinQrConfig, DouyinQrEvent,
+    DouyinQrEventKind, QrCode, QrPollResult, QrStatus,
+};
 pub use category::{LiveCategory, LiveSubCategory};
 pub use danmu::{LiveDanmuControlEvent, LiveDanmuItem};
 pub use message::{

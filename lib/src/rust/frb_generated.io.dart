@@ -329,6 +329,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
   LiveMessage dco_decode_box_live_message(dynamic raw);
 
   @protected
@@ -336,6 +339,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DanmakuMergeGroup dco_decode_danmaku_merge_group(dynamic raw);
+
+  @protected
+  DouyinCookieInput dco_decode_douyin_cookie_input(dynamic raw);
+
+  @protected
+  DouyinCookieResult dco_decode_douyin_cookie_result(dynamic raw);
+
+  @protected
+  DouyinQrConfig dco_decode_douyin_qr_config(dynamic raw);
+
+  @protected
+  DouyinQrEvent dco_decode_douyin_qr_event(dynamic raw);
+
+  @protected
+  DouyinQrEventKind dco_decode_douyin_qr_event_kind(dynamic raw);
 
   @protected
   int dco_decode_i_32(dynamic raw);
@@ -354,6 +372,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DanmakuMergeGroup> dco_decode_list_danmaku_merge_group(dynamic raw);
+
+  @protected
+  List<DouyinCookieInput> dco_decode_list_douyin_cookie_input(dynamic raw);
 
   @protected
   List<LiveAnchorItem> dco_decode_list_live_anchor_item(dynamic raw);
@@ -455,6 +476,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LiveMessageData? dco_decode_opt_box_autoadd_live_message_data(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
   List<LiveMessageEmoticon>? dco_decode_opt_list_live_message_emoticon(
@@ -754,6 +778,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
   LiveMessage sse_decode_box_live_message(SseDeserializer deserializer);
 
   @protected
@@ -761,6 +788,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DanmakuMergeGroup sse_decode_danmaku_merge_group(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DouyinCookieInput sse_decode_douyin_cookie_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DouyinCookieResult sse_decode_douyin_cookie_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DouyinQrConfig sse_decode_douyin_qr_config(SseDeserializer deserializer);
+
+  @protected
+  DouyinQrEvent sse_decode_douyin_qr_event(SseDeserializer deserializer);
+
+  @protected
+  DouyinQrEventKind sse_decode_douyin_qr_event_kind(
     SseDeserializer deserializer,
   );
 
@@ -781,6 +829,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DanmakuMergeGroup> sse_decode_list_danmaku_merge_group(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DouyinCookieInput> sse_decode_list_douyin_cookie_input(
     SseDeserializer deserializer,
   );
 
@@ -914,6 +967,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LiveMessageData? sse_decode_opt_box_autoadd_live_message_data(
     SseDeserializer deserializer,
   );
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
   List<LiveMessageEmoticon>? sse_decode_opt_list_live_message_emoticon(
@@ -1262,6 +1318,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_live_message(LiveMessage self, SseSerializer serializer);
 
   @protected
@@ -1270,6 +1329,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_danmaku_merge_group(
     DanmakuMergeGroup self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_douyin_cookie_input(
+    DouyinCookieInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_douyin_cookie_result(
+    DouyinCookieResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_douyin_qr_config(
+    DouyinQrConfig self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_douyin_qr_event(DouyinQrEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_douyin_qr_event_kind(
+    DouyinQrEventKind self,
     SseSerializer serializer,
   );
 
@@ -1291,6 +1377,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_danmaku_merge_group(
     List<DanmakuMergeGroup> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_douyin_cookie_input(
+    List<DouyinCookieInput> self,
     SseSerializer serializer,
   );
 
@@ -1467,6 +1559,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     LiveMessageData? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_list_live_message_emoticon(

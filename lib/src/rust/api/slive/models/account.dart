@@ -41,6 +41,190 @@ class AccountInfo {
           isValid == other.isValid;
 }
 
+class DouyinCookieInput {
+  final String name;
+  final String value;
+  final String domain;
+
+  const DouyinCookieInput({
+    required this.name,
+    required this.value,
+    required this.domain,
+  });
+
+  @override
+  int get hashCode => name.hashCode ^ value.hashCode ^ domain.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DouyinCookieInput &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          value == other.value &&
+          domain == other.domain;
+}
+
+class DouyinCookieResult {
+  final bool hasLoginCookie;
+  final String cookieHeader;
+  final String credentialJson;
+  final List<String> presentKeys;
+
+  const DouyinCookieResult({
+    required this.hasLoginCookie,
+    required this.cookieHeader,
+    required this.credentialJson,
+    required this.presentKeys,
+  });
+
+  @override
+  int get hashCode =>
+      hasLoginCookie.hashCode ^
+      cookieHeader.hashCode ^
+      credentialJson.hashCode ^
+      presentKeys.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DouyinCookieResult &&
+          runtimeType == other.runtimeType &&
+          hasLoginCookie == other.hasLoginCookie &&
+          cookieHeader == other.cookieHeader &&
+          credentialJson == other.credentialJson &&
+          presentKeys == other.presentKeys;
+}
+
+class DouyinQrConfig {
+  final String entryUrl;
+  final List<String> fallbackEntryUrls;
+  final String cookieVerifyUrl;
+  final List<String> cookieDomains;
+  final List<String> cookieUrls;
+  final List<String> loginCookieKeys;
+  final List<String> extraCookieKeys;
+  final String getQrcodePath;
+  final String checkQrconnectPath;
+  final int pollIntervalMs;
+  final int rateLimitBackoffSecs;
+  final List<String> verificationKeywords;
+  final List<String> verificationIframePatterns;
+  final String bridgeHandlerName;
+
+  const DouyinQrConfig({
+    required this.entryUrl,
+    required this.fallbackEntryUrls,
+    required this.cookieVerifyUrl,
+    required this.cookieDomains,
+    required this.cookieUrls,
+    required this.loginCookieKeys,
+    required this.extraCookieKeys,
+    required this.getQrcodePath,
+    required this.checkQrconnectPath,
+    required this.pollIntervalMs,
+    required this.rateLimitBackoffSecs,
+    required this.verificationKeywords,
+    required this.verificationIframePatterns,
+    required this.bridgeHandlerName,
+  });
+
+  @override
+  int get hashCode =>
+      entryUrl.hashCode ^
+      fallbackEntryUrls.hashCode ^
+      cookieVerifyUrl.hashCode ^
+      cookieDomains.hashCode ^
+      cookieUrls.hashCode ^
+      loginCookieKeys.hashCode ^
+      extraCookieKeys.hashCode ^
+      getQrcodePath.hashCode ^
+      checkQrconnectPath.hashCode ^
+      pollIntervalMs.hashCode ^
+      rateLimitBackoffSecs.hashCode ^
+      verificationKeywords.hashCode ^
+      verificationIframePatterns.hashCode ^
+      bridgeHandlerName.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DouyinQrConfig &&
+          runtimeType == other.runtimeType &&
+          entryUrl == other.entryUrl &&
+          fallbackEntryUrls == other.fallbackEntryUrls &&
+          cookieVerifyUrl == other.cookieVerifyUrl &&
+          cookieDomains == other.cookieDomains &&
+          cookieUrls == other.cookieUrls &&
+          loginCookieKeys == other.loginCookieKeys &&
+          extraCookieKeys == other.extraCookieKeys &&
+          getQrcodePath == other.getQrcodePath &&
+          checkQrconnectPath == other.checkQrconnectPath &&
+          pollIntervalMs == other.pollIntervalMs &&
+          rateLimitBackoffSecs == other.rateLimitBackoffSecs &&
+          verificationKeywords == other.verificationKeywords &&
+          verificationIframePatterns == other.verificationIframePatterns &&
+          bridgeHandlerName == other.bridgeHandlerName;
+}
+
+class DouyinQrEvent {
+  final DouyinQrEventKind kind;
+  final String? qrcodeBase64;
+  final String? qrcodeIndexUrl;
+  final PlatformInt64? expireAt;
+  final String? redirectUrl;
+  final PlatformInt64? errorCode;
+  final int? retryAfterSecs;
+  final String message;
+
+  const DouyinQrEvent({
+    required this.kind,
+    this.qrcodeBase64,
+    this.qrcodeIndexUrl,
+    this.expireAt,
+    this.redirectUrl,
+    this.errorCode,
+    this.retryAfterSecs,
+    required this.message,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      qrcodeBase64.hashCode ^
+      qrcodeIndexUrl.hashCode ^
+      expireAt.hashCode ^
+      redirectUrl.hashCode ^
+      errorCode.hashCode ^
+      retryAfterSecs.hashCode ^
+      message.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DouyinQrEvent &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          qrcodeBase64 == other.qrcodeBase64 &&
+          qrcodeIndexUrl == other.qrcodeIndexUrl &&
+          expireAt == other.expireAt &&
+          redirectUrl == other.redirectUrl &&
+          errorCode == other.errorCode &&
+          retryAfterSecs == other.retryAfterSecs &&
+          message == other.message;
+}
+
+enum DouyinQrEventKind {
+  qrCode,
+  waiting,
+  scanned,
+  confirmed,
+  expired,
+  rateLimited,
+  needsVerification,
+  error,
+}
+
 class QrCode {
   final String key;
   final String url;

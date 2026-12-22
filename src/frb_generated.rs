@@ -48,7 +48,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 352676654;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1244632761;
 
 // Section: executor
 
@@ -6100,6 +6100,130 @@ fn wire__crate__api__slive__twitch__danmaku__TwitchDanmakuConnection_stop_impl(
         },
     )
 }
+fn wire__crate__api__slive__douyin__douyin_qr_config_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "douyin_qr_config",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::slive::douyin::douyin_qr_config())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__slive__douyin__douyin_qr_intercept_script_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "douyin_qr_intercept_script",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok =
+                    Ok::<_, ()>(crate::api::slive::douyin::douyin_qr_intercept_script())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__slive__douyin__douyin_qr_merge_cookies_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "douyin_qr_merge_cookies",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_cookies =
+                <Vec<crate::api::slive::models::account::DouyinCookieInput>>::sse_decode(
+                    &mut deserializer,
+                );
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::slive::douyin::douyin_qr_merge_cookies(
+                    api_cookies,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__slive__douyin__douyin_qr_parse_event_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "douyin_qr_parse_event",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_raw_json = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::slive::error::CoreError>((move || {
+                let output_ok = crate::api::slive::douyin::douyin_qr_parse_event(api_raw_json)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__slive__play__host_order_of_lines_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -6303,6 +6427,49 @@ const _: fn() = || {
         let CoreError = None::<crate::api::slive::error::CoreError>.unwrap();
         let _: String = CoreError.message;
         let _: i32 = CoreError.status_code;
+    }
+    {
+        let DouyinCookieInput =
+            None::<crate::api::slive::models::account::DouyinCookieInput>.unwrap();
+        let _: String = DouyinCookieInput.name;
+        let _: String = DouyinCookieInput.value;
+        let _: String = DouyinCookieInput.domain;
+    }
+    {
+        let DouyinCookieResult =
+            None::<crate::api::slive::models::account::DouyinCookieResult>.unwrap();
+        let _: bool = DouyinCookieResult.has_login_cookie;
+        let _: String = DouyinCookieResult.cookie_header;
+        let _: String = DouyinCookieResult.credential_json;
+        let _: Vec<String> = DouyinCookieResult.present_keys;
+    }
+    {
+        let DouyinQrConfig = None::<crate::api::slive::models::account::DouyinQrConfig>.unwrap();
+        let _: String = DouyinQrConfig.entry_url;
+        let _: Vec<String> = DouyinQrConfig.fallback_entry_urls;
+        let _: String = DouyinQrConfig.cookie_verify_url;
+        let _: Vec<String> = DouyinQrConfig.cookie_domains;
+        let _: Vec<String> = DouyinQrConfig.cookie_urls;
+        let _: Vec<String> = DouyinQrConfig.login_cookie_keys;
+        let _: Vec<String> = DouyinQrConfig.extra_cookie_keys;
+        let _: String = DouyinQrConfig.get_qrcode_path;
+        let _: String = DouyinQrConfig.check_qrconnect_path;
+        let _: u32 = DouyinQrConfig.poll_interval_ms;
+        let _: u32 = DouyinQrConfig.rate_limit_backoff_secs;
+        let _: Vec<String> = DouyinQrConfig.verification_keywords;
+        let _: Vec<String> = DouyinQrConfig.verification_iframe_patterns;
+        let _: String = DouyinQrConfig.bridge_handler_name;
+    }
+    {
+        let DouyinQrEvent = None::<crate::api::slive::models::account::DouyinQrEvent>.unwrap();
+        let _: crate::api::slive::models::account::DouyinQrEventKind = DouyinQrEvent.kind;
+        let _: Option<String> = DouyinQrEvent.qrcode_base64;
+        let _: Option<String> = DouyinQrEvent.qrcode_index_url;
+        let _: Option<i64> = DouyinQrEvent.expire_at;
+        let _: Option<String> = DouyinQrEvent.redirect_url;
+        let _: Option<i64> = DouyinQrEvent.error_code;
+        let _: Option<u32> = DouyinQrEvent.retry_after_secs;
+        let _: String = DouyinQrEvent.message;
     }
     {
         let LiveAnchorItem = None::<crate::api::slive::models::room::LiveAnchorItem>.unwrap();
@@ -6845,6 +7012,115 @@ impl SseDecode for crate::api::danmaku_mask::DanmakuMergeGroup {
     }
 }
 
+impl SseDecode for crate::api::slive::models::account::DouyinCookieInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_value = <String>::sse_decode(deserializer);
+        let mut var_domain = <String>::sse_decode(deserializer);
+        return crate::api::slive::models::account::DouyinCookieInput {
+            name: var_name,
+            value: var_value,
+            domain: var_domain,
+        };
+    }
+}
+
+impl SseDecode for crate::api::slive::models::account::DouyinCookieResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_hasLoginCookie = <bool>::sse_decode(deserializer);
+        let mut var_cookieHeader = <String>::sse_decode(deserializer);
+        let mut var_credentialJson = <String>::sse_decode(deserializer);
+        let mut var_presentKeys = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::slive::models::account::DouyinCookieResult {
+            has_login_cookie: var_hasLoginCookie,
+            cookie_header: var_cookieHeader,
+            credential_json: var_credentialJson,
+            present_keys: var_presentKeys,
+        };
+    }
+}
+
+impl SseDecode for crate::api::slive::models::account::DouyinQrConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_entryUrl = <String>::sse_decode(deserializer);
+        let mut var_fallbackEntryUrls = <Vec<String>>::sse_decode(deserializer);
+        let mut var_cookieVerifyUrl = <String>::sse_decode(deserializer);
+        let mut var_cookieDomains = <Vec<String>>::sse_decode(deserializer);
+        let mut var_cookieUrls = <Vec<String>>::sse_decode(deserializer);
+        let mut var_loginCookieKeys = <Vec<String>>::sse_decode(deserializer);
+        let mut var_extraCookieKeys = <Vec<String>>::sse_decode(deserializer);
+        let mut var_getQrcodePath = <String>::sse_decode(deserializer);
+        let mut var_checkQrconnectPath = <String>::sse_decode(deserializer);
+        let mut var_pollIntervalMs = <u32>::sse_decode(deserializer);
+        let mut var_rateLimitBackoffSecs = <u32>::sse_decode(deserializer);
+        let mut var_verificationKeywords = <Vec<String>>::sse_decode(deserializer);
+        let mut var_verificationIframePatterns = <Vec<String>>::sse_decode(deserializer);
+        let mut var_bridgeHandlerName = <String>::sse_decode(deserializer);
+        return crate::api::slive::models::account::DouyinQrConfig {
+            entry_url: var_entryUrl,
+            fallback_entry_urls: var_fallbackEntryUrls,
+            cookie_verify_url: var_cookieVerifyUrl,
+            cookie_domains: var_cookieDomains,
+            cookie_urls: var_cookieUrls,
+            login_cookie_keys: var_loginCookieKeys,
+            extra_cookie_keys: var_extraCookieKeys,
+            get_qrcode_path: var_getQrcodePath,
+            check_qrconnect_path: var_checkQrconnectPath,
+            poll_interval_ms: var_pollIntervalMs,
+            rate_limit_backoff_secs: var_rateLimitBackoffSecs,
+            verification_keywords: var_verificationKeywords,
+            verification_iframe_patterns: var_verificationIframePatterns,
+            bridge_handler_name: var_bridgeHandlerName,
+        };
+    }
+}
+
+impl SseDecode for crate::api::slive::models::account::DouyinQrEvent {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind =
+            <crate::api::slive::models::account::DouyinQrEventKind>::sse_decode(deserializer);
+        let mut var_qrcodeBase64 = <Option<String>>::sse_decode(deserializer);
+        let mut var_qrcodeIndexUrl = <Option<String>>::sse_decode(deserializer);
+        let mut var_expireAt = <Option<i64>>::sse_decode(deserializer);
+        let mut var_redirectUrl = <Option<String>>::sse_decode(deserializer);
+        let mut var_errorCode = <Option<i64>>::sse_decode(deserializer);
+        let mut var_retryAfterSecs = <Option<u32>>::sse_decode(deserializer);
+        let mut var_message = <String>::sse_decode(deserializer);
+        return crate::api::slive::models::account::DouyinQrEvent {
+            kind: var_kind,
+            qrcode_base64: var_qrcodeBase64,
+            qrcode_index_url: var_qrcodeIndexUrl,
+            expire_at: var_expireAt,
+            redirect_url: var_redirectUrl,
+            error_code: var_errorCode,
+            retry_after_secs: var_retryAfterSecs,
+            message: var_message,
+        };
+    }
+}
+
+impl SseDecode for crate::api::slive::models::account::DouyinQrEventKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::slive::models::account::DouyinQrEventKind::QrCode,
+            1 => crate::api::slive::models::account::DouyinQrEventKind::Waiting,
+            2 => crate::api::slive::models::account::DouyinQrEventKind::Scanned,
+            3 => crate::api::slive::models::account::DouyinQrEventKind::Confirmed,
+            4 => crate::api::slive::models::account::DouyinQrEventKind::Expired,
+            5 => crate::api::slive::models::account::DouyinQrEventKind::RateLimited,
+            6 => crate::api::slive::models::account::DouyinQrEventKind::NeedsVerification,
+            7 => crate::api::slive::models::account::DouyinQrEventKind::Error,
+            _ => unreachable!("Invalid variant for DouyinQrEventKind: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6906,6 +7182,20 @@ impl SseDecode for Vec<crate::api::danmaku_mask::DanmakuMergeGroup> {
             ans_.push(<crate::api::danmaku_mask::DanmakuMergeGroup>::sse_decode(
                 deserializer,
             ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::slive::models::account::DouyinCookieInput> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(
+                <crate::api::slive::models::account::DouyinCookieInput>::sse_decode(deserializer),
+            );
         }
         return ans_;
     }
@@ -7436,6 +7726,17 @@ impl SseDecode for Option<crate::api::slive::models::message::LiveMessageData> {
             return Some(
                 <crate::api::slive::models::message::LiveMessageData>::sse_decode(deserializer),
             );
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u32>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -8053,8 +8354,8 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        114 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
-        115 => {
+        118 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
+        119 => {
             wire__crate__api__slive__play__probe_play_lines_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -8182,9 +8483,23 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        113 => wire__crate__api__slive__play__host_order_of_lines_impl(ptr, rust_vec_len, data_len),
-        116 => wire__crate__api__slive__play__rank_play_lines_impl(ptr, rust_vec_len, data_len),
-        117 => wire__crate__api__slive__play__reorder_play_urls_impl(ptr, rust_vec_len, data_len),
+        113 => wire__crate__api__slive__douyin__douyin_qr_config_impl(ptr, rust_vec_len, data_len),
+        114 => wire__crate__api__slive__douyin__douyin_qr_intercept_script_impl(
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        115 => wire__crate__api__slive__douyin__douyin_qr_merge_cookies_impl(
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        116 => {
+            wire__crate__api__slive__douyin__douyin_qr_parse_event_impl(ptr, rust_vec_len, data_len)
+        }
+        117 => wire__crate__api__slive__play__host_order_of_lines_impl(ptr, rust_vec_len, data_len),
+        120 => wire__crate__api__slive__play__rank_play_lines_impl(ptr, rust_vec_len, data_len),
+        121 => wire__crate__api__slive__play__reorder_play_urls_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -8442,6 +8757,162 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::danmaku_mask::DanmakuMergeGro
 {
     fn into_into_dart(self) -> crate::api::danmaku_mask::DanmakuMergeGroup {
         self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart
+    for FrbWrapper<crate::api::slive::models::account::DouyinCookieInput>
+{
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.name.into_into_dart().into_dart(),
+            self.0.value.into_into_dart().into_dart(),
+            self.0.domain.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::slive::models::account::DouyinCookieInput>
+{
+}
+impl
+    flutter_rust_bridge::IntoIntoDart<
+        FrbWrapper<crate::api::slive::models::account::DouyinCookieInput>,
+    > for crate::api::slive::models::account::DouyinCookieInput
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::slive::models::account::DouyinCookieInput> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart
+    for FrbWrapper<crate::api::slive::models::account::DouyinCookieResult>
+{
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.has_login_cookie.into_into_dart().into_dart(),
+            self.0.cookie_header.into_into_dart().into_dart(),
+            self.0.credential_json.into_into_dart().into_dart(),
+            self.0.present_keys.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::slive::models::account::DouyinCookieResult>
+{
+}
+impl
+    flutter_rust_bridge::IntoIntoDart<
+        FrbWrapper<crate::api::slive::models::account::DouyinCookieResult>,
+    > for crate::api::slive::models::account::DouyinCookieResult
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::slive::models::account::DouyinCookieResult> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart
+    for FrbWrapper<crate::api::slive::models::account::DouyinQrConfig>
+{
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.entry_url.into_into_dart().into_dart(),
+            self.0.fallback_entry_urls.into_into_dart().into_dart(),
+            self.0.cookie_verify_url.into_into_dart().into_dart(),
+            self.0.cookie_domains.into_into_dart().into_dart(),
+            self.0.cookie_urls.into_into_dart().into_dart(),
+            self.0.login_cookie_keys.into_into_dart().into_dart(),
+            self.0.extra_cookie_keys.into_into_dart().into_dart(),
+            self.0.get_qrcode_path.into_into_dart().into_dart(),
+            self.0.check_qrconnect_path.into_into_dart().into_dart(),
+            self.0.poll_interval_ms.into_into_dart().into_dart(),
+            self.0.rate_limit_backoff_secs.into_into_dart().into_dart(),
+            self.0.verification_keywords.into_into_dart().into_dart(),
+            self.0
+                .verification_iframe_patterns
+                .into_into_dart()
+                .into_dart(),
+            self.0.bridge_handler_name.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::slive::models::account::DouyinQrConfig>
+{
+}
+impl
+    flutter_rust_bridge::IntoIntoDart<
+        FrbWrapper<crate::api::slive::models::account::DouyinQrConfig>,
+    > for crate::api::slive::models::account::DouyinQrConfig
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::slive::models::account::DouyinQrConfig> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart
+    for FrbWrapper<crate::api::slive::models::account::DouyinQrEvent>
+{
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.kind.into_into_dart().into_dart(),
+            self.0.qrcode_base64.into_into_dart().into_dart(),
+            self.0.qrcode_index_url.into_into_dart().into_dart(),
+            self.0.expire_at.into_into_dart().into_dart(),
+            self.0.redirect_url.into_into_dart().into_dart(),
+            self.0.error_code.into_into_dart().into_dart(),
+            self.0.retry_after_secs.into_into_dart().into_dart(),
+            self.0.message.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::slive::models::account::DouyinQrEvent>
+{
+}
+impl
+    flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::slive::models::account::DouyinQrEvent>>
+    for crate::api::slive::models::account::DouyinQrEvent
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::slive::models::account::DouyinQrEvent> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart
+    for FrbWrapper<crate::api::slive::models::account::DouyinQrEventKind>
+{
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::slive::models::account::DouyinQrEventKind::QrCode => 0.into_dart(),
+            crate::api::slive::models::account::DouyinQrEventKind::Waiting => 1.into_dart(),
+            crate::api::slive::models::account::DouyinQrEventKind::Scanned => 2.into_dart(),
+            crate::api::slive::models::account::DouyinQrEventKind::Confirmed => 3.into_dart(),
+            crate::api::slive::models::account::DouyinQrEventKind::Expired => 4.into_dart(),
+            crate::api::slive::models::account::DouyinQrEventKind::RateLimited => 5.into_dart(),
+            crate::api::slive::models::account::DouyinQrEventKind::NeedsVerification => {
+                6.into_dart()
+            }
+            crate::api::slive::models::account::DouyinQrEventKind::Error => 7.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::slive::models::account::DouyinQrEventKind>
+{
+}
+impl
+    flutter_rust_bridge::IntoIntoDart<
+        FrbWrapper<crate::api::slive::models::account::DouyinQrEventKind>,
+    > for crate::api::slive::models::account::DouyinQrEventKind
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::slive::models::account::DouyinQrEventKind> {
+        self.into()
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -9379,6 +9850,81 @@ impl SseEncode for crate::api::danmaku_mask::DanmakuMergeGroup {
     }
 }
 
+impl SseEncode for crate::api::slive::models::account::DouyinCookieInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.value, serializer);
+        <String>::sse_encode(self.domain, serializer);
+    }
+}
+
+impl SseEncode for crate::api::slive::models::account::DouyinCookieResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.has_login_cookie, serializer);
+        <String>::sse_encode(self.cookie_header, serializer);
+        <String>::sse_encode(self.credential_json, serializer);
+        <Vec<String>>::sse_encode(self.present_keys, serializer);
+    }
+}
+
+impl SseEncode for crate::api::slive::models::account::DouyinQrConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.entry_url, serializer);
+        <Vec<String>>::sse_encode(self.fallback_entry_urls, serializer);
+        <String>::sse_encode(self.cookie_verify_url, serializer);
+        <Vec<String>>::sse_encode(self.cookie_domains, serializer);
+        <Vec<String>>::sse_encode(self.cookie_urls, serializer);
+        <Vec<String>>::sse_encode(self.login_cookie_keys, serializer);
+        <Vec<String>>::sse_encode(self.extra_cookie_keys, serializer);
+        <String>::sse_encode(self.get_qrcode_path, serializer);
+        <String>::sse_encode(self.check_qrconnect_path, serializer);
+        <u32>::sse_encode(self.poll_interval_ms, serializer);
+        <u32>::sse_encode(self.rate_limit_backoff_secs, serializer);
+        <Vec<String>>::sse_encode(self.verification_keywords, serializer);
+        <Vec<String>>::sse_encode(self.verification_iframe_patterns, serializer);
+        <String>::sse_encode(self.bridge_handler_name, serializer);
+    }
+}
+
+impl SseEncode for crate::api::slive::models::account::DouyinQrEvent {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::slive::models::account::DouyinQrEventKind>::sse_encode(self.kind, serializer);
+        <Option<String>>::sse_encode(self.qrcode_base64, serializer);
+        <Option<String>>::sse_encode(self.qrcode_index_url, serializer);
+        <Option<i64>>::sse_encode(self.expire_at, serializer);
+        <Option<String>>::sse_encode(self.redirect_url, serializer);
+        <Option<i64>>::sse_encode(self.error_code, serializer);
+        <Option<u32>>::sse_encode(self.retry_after_secs, serializer);
+        <String>::sse_encode(self.message, serializer);
+    }
+}
+
+impl SseEncode for crate::api::slive::models::account::DouyinQrEventKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::slive::models::account::DouyinQrEventKind::QrCode => 0,
+                crate::api::slive::models::account::DouyinQrEventKind::Waiting => 1,
+                crate::api::slive::models::account::DouyinQrEventKind::Scanned => 2,
+                crate::api::slive::models::account::DouyinQrEventKind::Confirmed => 3,
+                crate::api::slive::models::account::DouyinQrEventKind::Expired => 4,
+                crate::api::slive::models::account::DouyinQrEventKind::RateLimited => 5,
+                crate::api::slive::models::account::DouyinQrEventKind::NeedsVerification => 6,
+                crate::api::slive::models::account::DouyinQrEventKind::Error => 7,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9443,6 +9989,16 @@ impl SseEncode for Vec<crate::api::danmaku_mask::DanmakuMergeGroup> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::danmaku_mask::DanmakuMergeGroup>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::slive::models::account::DouyinCookieInput> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::slive::models::account::DouyinCookieInput>::sse_encode(item, serializer);
         }
     }
 }
@@ -9838,6 +10394,16 @@ impl SseEncode for Option<crate::api::slive::models::message::LiveMessageData> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::slive::models::message::LiveMessageData>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u32>::sse_encode(value, serializer);
         }
     }
 }

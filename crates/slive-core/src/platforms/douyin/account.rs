@@ -120,19 +120,31 @@ pub(crate) async fn get_account_info(
 /// `nickname -> name`、`id_str -> uid`、`avatar_thumb.url_list[0] -> avatar`；
 /// 响应结构不符时返回未校验对象（与 Dart 的 `if (result is Map) {...}` 静默路径一致）。
 fn parse_account(value: &Value, credential: &str) -> AccountInfo {
+    if let Some(status_code) = value.get("status_code").and_then(Value::as_i64) {
+        if status_code != 0 {
+            return unverified(credential);
+        }
+    }
     let Some(data) = as_object(value.get("data")) else {
         return unverified(credential);
     };
+    let name = data
+        .get("nickname")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let uid = data
+        .get("id_str")
+        .map(crate::util::value_to_string)
+        .filter(|s| !s.is_empty());
+    if name.is_none() && uid.is_none() {
+        return unverified(credential);
+    }
     AccountInfo {
-        name: data
-            .get("nickname")
-            .and_then(Value::as_str)
-            .map(str::to_string),
+        name,
         avatar: non_empty(super::util::first_url(data.get("avatar_thumb"))),
-        uid: data
-            .get("id_str")
-            .map(crate::util::value_to_string)
-            .filter(|s| !s.is_empty()),
+        uid,
         credential: credential.to_string(),
         is_valid: true,
     }
@@ -263,6 +275,15 @@ mod tests {
         assert!(info.is_valid);
         assert!(info.uid.is_none(), "空 id_str -> None");
         assert!(info.avatar.is_none(), "缺 url_list -> None");
+        // 空对象或非 0 status_code 必须判为未校验
+        let info = parse_account(&json!({"data": {}}), r#"{"cookie":"a=1"}"#);
+        assert!(!info.is_valid, "空 data 对象 -> 未校验");
+        assert_eq!(info.credential, r#"{"cookie":"a=1"}"#);
+        let info = parse_account(
+            &json!({"status_code": 20003, "data": {"nickname": "guest", "prompts": "请先登录"}}),
+            r#"{"cookie":"a=1"}"#,
+        );
+        assert!(!info.is_valid, "非 0 status_code -> 未校验");
     }
 
     #[test]

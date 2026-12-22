@@ -65,9 +65,10 @@ class QRPollResult {
 
   @override
   String toString() {
+    final maskedCredential = credential.isEmpty ? '' : '<redacted>';
     return 'QRPollResult('
         'status: $status, '
-        'credential: $credential, '
+        'credential: $maskedCredential, '
         'message: $message'
         ')';
   }

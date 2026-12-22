@@ -14,6 +14,27 @@ import 'models/result.dart';
 import 'models/room.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+/// 抖音扫码登录配置（单一协议真源）。
+DouyinQrConfig douyinQrConfig() =>
+    RustLib.instance.api.crateApiSliveDouyinDouyinQrConfig();
+
+/// 生成供 InAppWebView / WebKitGTK 注入的 `documentStart` 拦截脚本。
+String douyinQrInterceptScript() =>
+    RustLib.instance.api.crateApiSliveDouyinDouyinQrInterceptScript();
+
+/// 解析 WebView JS 桥接层上报的原始 JSON 事件。
+DouyinQrEvent douyinQrParseEvent({required String rawJson}) => RustLib
+    .instance
+    .api
+    .crateApiSliveDouyinDouyinQrParseEvent(rawJson: rawJson);
+
+/// 按域名优先级去重合并抖音 Cookie（含 `HttpOnly`），过滤空值与 `'deleted'`。
+DouyinCookieResult douyinQrMergeCookies({
+  required List<DouyinCookieInput> cookies,
+}) => RustLib.instance.api.crateApiSliveDouyinDouyinQrMergeCookies(
+  cookies: cookies,
+);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<DouyinDanmakuConnection>>
 abstract class DouyinDanmakuConnection implements RustOpaqueInterface {
   /// 构造连接句柄（尚未连接；`start` 之后才持有会话）。

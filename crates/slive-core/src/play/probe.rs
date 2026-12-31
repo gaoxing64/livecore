@@ -87,17 +87,13 @@ pub trait PlayProbe: Send + Sync {
     ) -> ProbeResult;
 }
 
-/// 生产实现：`reqwest` + 与 HTTP 传输层同一个 Client 配置（rustls / http1 / 无代理）。
-pub struct HttpProbe {
-    client: reqwest::Client,
-}
+/// 生产实现：`reqwest` + 与 HTTP 传输层同一个动态共享 Client（支持代理热切换）。
+pub struct HttpProbe;
 
 impl HttpProbe {
     /// 生产构造。
     pub fn new() -> Self {
-        Self {
-            client: crate::http::build_client(),
-        }
+        Self
     }
 }
 
@@ -115,7 +111,7 @@ impl PlayProbe for HttpProbe {
         headers: &[(String, String)],
         budget: Duration,
     ) -> ProbeResult {
-        let mut request = self.client.get(&line.url).timeout(budget);
+        let mut request = crate::http::shared_client().get(&line.url).timeout(budget);
         for (key, value) in headers {
             request = request.header(key.as_str(), value.as_str());
         }

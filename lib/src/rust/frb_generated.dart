@@ -18,6 +18,7 @@ import 'api/slive/models/play.dart';
 import 'api/slive/models/result.dart';
 import 'api/slive/models/room.dart';
 import 'api/slive/play.dart';
+import 'api/slive/proxy.dart';
 import 'api/slive/site.dart';
 import 'api/slive/twitch/danmaku.dart';
 import 'api/slive/twitch/site.dart';
@@ -87,7 +88,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1244632761;
+  int get rustContentHash => 695704552;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -663,6 +664,11 @@ abstract class RustLibApi extends BaseApi {
   List<String> crateApiSlivePlayReorderPlayUrls({
     required List<String> urls,
     required List<String> hostOrder,
+  });
+
+  void crateApiSliveProxySetHttpProxy({
+    String? proxyUrl,
+    required List<String> bypassHosts,
   });
 
   RustArcIncrementStrongCountFnType
@@ -5178,6 +5184,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "reorder_play_urls",
         argNames: ["urls", "hostOrder"],
+      );
+
+  @override
+  void crateApiSliveProxySetHttpProxy({
+    String? proxyUrl,
+    required List<String> bypassHosts,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_opt_String(proxyUrl, serializer);
+          sse_encode_list_String(bypassHosts, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 122,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_core_error,
+        ),
+        constMeta: kCrateApiSliveProxySetHttpProxyConstMeta,
+        argValues: [proxyUrl, bypassHosts],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSliveProxySetHttpProxyConstMeta =>
+      const TaskConstMeta(
+        debugName: "set_http_proxy",
+        argNames: ["proxyUrl", "bypassHosts"],
       );
 
   RustArcIncrementStrongCountFnType

@@ -2,13 +2,15 @@
 //!
 //! 设计要点：
 //! - 复用单个 `reqwest::Client`（连接池 / keep-alive），差异化请求头按请求携带；
-//! - 统一 rustls（纯 Rust），`.http1_only()` + 连接/请求超时；默认 `.no_proxy()`，
-//!   仅在显式设置 `SLIVE_PROXY_URL` 时启用该代理（Clash/TUN 的 fake-IP 环境需要）；
+//! - 统一 rustls（纯 Rust），`.http1_only()` + 连接/请求超时；通过 [`crate::proxy`]
+//!   动态读取代理配置（未显式设置时回退 `SLIVE_PROXY_URL`），支持运行期热切换并重建共享 Client；
 //! - **不对业务错误码自动重试**（AC-25）；传输层亦不重试（保持与 Dart core 同路径的请求数）。
 
+use std::sync::RwLock;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use once_cell::sync::Lazy;
 use serde_json::Value;
 
 use crate::error::SliveError;
@@ -92,7 +94,7 @@ pub trait HttpTransport: Send + Sync {
         body: &str,
         content_type: &str,
     ) -> Result<HttpReply, SliveError> {
-        let client = build_client();
+        let client = shared_client();
         let mut builder = client.post(&request.url).header("content-type", content_type);
         for (key, value) in &request.headers {
             builder = builder.header(key.as_str(), value.as_str());
@@ -127,9 +129,58 @@ pub trait HttpTransport: Send + Sync {
     }
 }
 
-/// 生产实现：`reqwest` + rustls，复用单个 Client。
-pub struct ReqwestTransport {
+/// 生产实现：`reqwest` + rustls，每次请求取当前代数的共享动态 Client。
+pub struct ReqwestTransport;
+
+struct CachedClient {
+    generation: u64,
     client: reqwest::Client,
+}
+
+static SHARED_CLIENT: Lazy<RwLock<Option<CachedClient>>> = Lazy::new(|| RwLock::new(None));
+static SHARED_NO_POOL_CLIENT: Lazy<RwLock<Option<CachedClient>>> = Lazy::new(|| RwLock::new(None));
+
+/// 获取按代理代数自动刷新的全局共享 `reqwest::Client`。
+pub fn shared_client() -> reqwest::Client {
+    get_or_rebuild_client(&SHARED_CLIENT, None)
+}
+
+/// 获取按代理代数自动刷新的无空闲连接复用 `reqwest::Client`（Twitch 专用）。
+pub fn shared_client_no_pooling() -> reqwest::Client {
+    get_or_rebuild_client(&SHARED_NO_POOL_CLIENT, Some(0))
+}
+
+fn get_or_rebuild_client(
+    slot: &RwLock<Option<CachedClient>>,
+    max_idle_per_host: Option<usize>,
+) -> reqwest::Client {
+    let gen = crate::proxy::generation();
+    if let Ok(guard) = slot.read() {
+        if let Some(cached) = guard.as_ref() {
+            if cached.generation == gen {
+                return cached.client.clone();
+            }
+        }
+    }
+    let client = build_client_with_pool_limit(max_idle_per_host);
+    let mut guard = slot.write().unwrap_or_else(|e| e.into_inner());
+    // 双检避免并发重复构建；仍以当前最新代数写入
+    let latest_gen = crate::proxy::generation();
+    if let Some(cached) = guard.as_ref() {
+        if cached.generation == latest_gen {
+            return cached.client.clone();
+        }
+    }
+    let rebuilt = if latest_gen == gen {
+        client
+    } else {
+        build_client_with_pool_limit(max_idle_per_host)
+    };
+    *guard = Some(CachedClient {
+        generation: latest_gen,
+        client: rebuilt.clone(),
+    });
+    rebuilt
 }
 
 /// 构造共享 `reqwest::Client`。
@@ -156,12 +207,12 @@ fn build_client_with_pool_limit(max_idle_per_host: Option<usize>) -> reqwest::Cl
     if let Some(limit) = max_idle_per_host {
         builder = builder.pool_max_idle_per_host(limit);
     }
-    match std::env::var("SLIVE_PROXY_URL") {
-        Ok(raw) if !raw.trim().is_empty() => match reqwest::Proxy::all(raw.trim()) {
-            Ok(proxy) => builder = builder.proxy(proxy),
-            Err(_) => log::warn!("忽略非法 SLIVE_PROXY_URL"),
-        },
-        _ => builder = builder.no_proxy(),
+    if crate::proxy::effective_proxy_config().url.is_some() {
+        builder = builder.proxy(reqwest::Proxy::custom(|url| {
+            crate::proxy::resolve_proxy_for_parsed_url(url)
+        }));
+    } else {
+        builder = builder.no_proxy();
     }
     builder.build().unwrap_or_default()
 }
@@ -169,9 +220,7 @@ fn build_client_with_pool_limit(max_idle_per_host: Option<usize>) -> reqwest::Cl
 impl ReqwestTransport {
     /// 生产构造。
     pub fn new() -> Self {
-        Self {
-            client: build_client(),
-        }
+        Self
     }
 }
 
@@ -197,7 +246,7 @@ impl HttpTransport for ReqwestTransport {
             }
         }
 
-        let mut builder = self.client.get(url);
+        let mut builder = shared_client().get(url);
         for (key, value) in &request.headers {
             builder = builder.header(key.as_str(), value.as_str());
         }
@@ -435,5 +484,57 @@ mod tests {
             set_cookie: vec![],
         };
         assert!(matches!(reply.json(), Err(SliveError::Decode(_))));
+    }
+
+    #[tokio::test]
+    async fn shared_client_hot_reloads_when_proxy_changes() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let _guard = crate::proxy::TEST_MUTEX.lock().await;
+        crate::proxy::set_proxy_config(crate::proxy::ProxyConfig::default()).unwrap();
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind proxy");
+        let proxy_addr = listener.local_addr().expect("proxy addr");
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.expect("accept");
+            let mut buf = [0u8; 1024];
+            let n = socket.read(&mut buf).await.expect("read");
+            let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+            let body = "proxied-ok";
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            socket.write_all(resp.as_bytes()).await.expect("write");
+            req
+        });
+
+        let gen_before = crate::proxy::generation();
+        crate::proxy::set_proxy_config(crate::proxy::ProxyConfig {
+            url: Some(format!("http://127.0.0.1:{}", proxy_addr.port())),
+            bypass_hosts: Vec::new(),
+        })
+        .expect("set proxy");
+        assert!(crate::proxy::generation() > gen_before);
+
+        // 用公网域名（未命中恒直连），若热切换生效则会发往本地模拟代理
+        let reply = ReqwestTransport::new()
+            .get(&HttpRequest {
+                url: "http://example.invalid/ping".to_string(),
+                query: Vec::new(),
+                headers: Vec::new(),
+            })
+            .await
+            .expect("经热切换后的代理访问应成功");
+        assert_eq!(reply.text, "proxied-ok");
+        let captured = server.await.expect("server join");
+        assert!(
+            captured.starts_with("GET http://example.invalid/ping HTTP/1.1"),
+            "请求应以代理绝对 URI 形式到达模拟代理，实际: {captured}"
+        );
+
+        crate::proxy::reset_proxy_config_for_test();
     }
 }

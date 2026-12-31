@@ -48,7 +48,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1244632761;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 695704552;
 
 // Section: executor
 
@@ -6410,6 +6410,38 @@ fn wire__crate__api__slive__play__reorder_play_urls_impl(
         },
     )
 }
+fn wire__crate__api__slive__proxy__set_http_proxy_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_http_proxy",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_proxy_url = <Option<String>>::sse_decode(&mut deserializer);
+            let api_bypass_hosts = <Vec<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::slive::error::CoreError>((move || {
+                let output_ok =
+                    crate::api::slive::proxy::set_http_proxy(api_proxy_url, api_bypass_hosts)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 
 // Section: static_checks
 
@@ -8500,6 +8532,7 @@ fn pde_ffi_dispatcher_sync_impl(
         117 => wire__crate__api__slive__play__host_order_of_lines_impl(ptr, rust_vec_len, data_len),
         120 => wire__crate__api__slive__play__rank_play_lines_impl(ptr, rust_vec_len, data_len),
         121 => wire__crate__api__slive__play__reorder_play_urls_impl(ptr, rust_vec_len, data_len),
+        122 => wire__crate__api__slive__proxy__set_http_proxy_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

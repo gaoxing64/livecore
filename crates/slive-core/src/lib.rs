@@ -18,6 +18,7 @@ pub mod logging;
 pub mod models;
 pub mod play;
 pub mod platforms;
+pub mod proxy;
 pub mod tars;
 pub mod testing;
 pub mod time;

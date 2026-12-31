@@ -81,17 +81,13 @@ pub trait PostBytesTransport: Send + Sync {
     async fn post_bytes(&self, request: &PostBytesRequest) -> Result<HttpReply, SliveError>;
 }
 
-/// 生产实现：`reqwest`（复用 crate 的 `build_client`，保持与 GET 侧同一 TLS 栈）。
-pub struct ReqwestPostTransport {
-    client: reqwest::Client,
-}
+/// 生产实现：`reqwest`（每次请求取共享动态 Client，支持代理热切换）。
+pub struct ReqwestPostTransport;
 
 impl ReqwestPostTransport {
     /// 生产构造。
     pub fn new() -> Self {
-        Self {
-            client: crate::http::build_client(),
-        }
+        Self
     }
 }
 
@@ -104,8 +100,7 @@ impl Default for ReqwestPostTransport {
 #[async_trait]
 impl PostBytesTransport for ReqwestPostTransport {
     async fn post_bytes(&self, request: &PostBytesRequest) -> Result<HttpReply, SliveError> {
-        let mut builder = self
-            .client
+        let mut builder = crate::http::shared_client()
             .post(
                 reqwest::Url::parse(&request.url).map_err(|e| {
                     SliveError::invalid_input(format!(

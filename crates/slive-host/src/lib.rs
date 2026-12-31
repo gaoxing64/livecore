@@ -7,6 +7,7 @@
 
 pub mod danmaku;
 pub mod logging;
+pub mod proxy_tunnel;
 pub mod runtime;
 pub mod tcp;
 pub mod ws;

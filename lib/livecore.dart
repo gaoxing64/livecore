@@ -13,6 +13,7 @@ export 'src/bridge/rust_play_lines.dart';
 // FRB 生成物公共面：RustLib（init）、DanmakuMask、CoreError
 export 'src/rust/frb_generated.dart';
 export 'src/rust/api/slive/error.dart' show CoreError;
+export 'src/rust/api/slive/proxy.dart' show setHttpProxy;
 export 'src/rust/api/danmaku_mask.dart';
 export 'src/common/core_log.dart';
 export 'src/common/qr_status.dart';

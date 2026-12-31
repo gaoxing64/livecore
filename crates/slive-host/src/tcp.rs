@@ -44,11 +44,22 @@ pub struct TcpFrameSource {
 }
 
 impl TcpFrameSource {
-    /// 建立 TCP 连接。
+    /// 建立 TCP 连接（命中代理配置时经 HTTP CONNECT 隧道建立）。
     pub async fn connect(addr: &str) -> Result<Self, SliveError> {
-        let stream = TcpStream::connect(addr)
-            .await
-            .map_err(|e| SliveError::network(format!("TCP 连接失败({addr}): {e}")))?;
+        let proxy_endpoint = crate::proxy_tunnel::split_host_port(addr)
+            .ok()
+            .and_then(|(host, port)| {
+                slive_core::proxy::resolve_http_proxy_endpoint_for_host(&host)
+                    .map(|endpoint| (endpoint, host, port))
+            });
+
+        let stream = if let Some((endpoint, host, port)) = proxy_endpoint {
+            crate::proxy_tunnel::connect_via_http_proxy(&endpoint, &host, port).await?
+        } else {
+            TcpStream::connect(addr)
+                .await
+                .map_err(|e| SliveError::network(format!("TCP 连接失败({addr}): {e}")))?
+        };
         Ok(Self {
             stream,
             buffer: Vec::with_capacity(8 * 1024),

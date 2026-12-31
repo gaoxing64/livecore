@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 
 use crate::error::SliveError;
-use crate::http::{build_client, HttpReply};
+use crate::http::{shared_client, HttpReply};
 
 /// 表单 POST 的响应体上限（错误体截断，防止把整页 HTML 塞进错误消息）。
 const ERROR_BODY_CAP: usize = 512;
@@ -36,17 +36,13 @@ pub trait DouyuPost: Send + Sync {
     async fn post_form(&self, request: &PostRequest) -> Result<HttpReply, SliveError>;
 }
 
-/// 生产实现：`reqwest` + rustls（复用共享 Client 构造，保持与 GET 通道同 TLS/超时口径）。
-pub struct ReqwestDouyuPost {
-    client: reqwest::Client,
-}
+/// 生产实现：`reqwest` + rustls（每次请求取共享动态 Client，支持代理热切换）。
+pub struct ReqwestDouyuPost;
 
 impl ReqwestDouyuPost {
     /// 生产构造。
     pub fn new() -> Self {
-        Self {
-            client: build_client(),
-        }
+        Self
     }
 }
 
@@ -59,8 +55,7 @@ impl Default for ReqwestDouyuPost {
 #[async_trait]
 impl DouyuPost for ReqwestDouyuPost {
     async fn post_form(&self, request: &PostRequest) -> Result<HttpReply, SliveError> {
-        let mut builder = self
-            .client
+        let mut builder = shared_client()
             .post(&request.url)
             .header("content-type", "application/x-www-form-urlencoded");
         for (key, value) in &request.headers {

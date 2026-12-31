@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 
 use crate::error::SliveError;
-use crate::http::{build_client_no_pooling, HttpReply};
+use crate::http::{shared_client_no_pooling, HttpReply};
 
 /// 错误体截断上限（防止把整页 HTML 塞进错误消息）。
 const ERROR_BODY_CAP: usize = 512;
@@ -38,10 +38,8 @@ pub trait TwitchPost: Send + Sync {
     async fn post_json(&self, request: &PostRequest) -> Result<HttpReply, SliveError>;
 }
 
-/// 生产实现：`reqwest` + rustls（复用共享 Client 构造，保持与 GET 通道同 TLS/超时口径）。
-pub struct ReqwestTwitchPost {
-    client: reqwest::Client,
-}
+/// 生产实现：`reqwest` + rustls（每次请求取共享动态无连接复用 Client，支持代理热切换）。
+pub struct ReqwestTwitchPost;
 
 impl ReqwestTwitchPost {
     /// 生产构造。
@@ -49,9 +47,7 @@ impl ReqwestTwitchPost {
     /// 该通道**不复用空闲连接**：Twitch 边缘会断开 rustls 客户端的 keep-alive
     /// 连接（第二个批量 GQL 常吃到 EOF），每请求新握手是实测可用的绕法。
     pub fn new() -> Self {
-        Self {
-            client: build_client_no_pooling(),
-        }
+        Self
     }
 }
 
@@ -64,8 +60,7 @@ impl Default for ReqwestTwitchPost {
 #[async_trait]
 impl TwitchPost for ReqwestTwitchPost {
     async fn post_json(&self, request: &PostRequest) -> Result<HttpReply, SliveError> {
-        let mut builder = self
-            .client
+        let mut builder = shared_client_no_pooling()
             .post(&request.url)
             .header("content-type", "application/json");
         for (key, value) in &request.headers {

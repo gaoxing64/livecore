@@ -18,6 +18,7 @@ import 'api/slive/models/play.dart';
 import 'api/slive/models/result.dart';
 import 'api/slive/models/room.dart';
 import 'api/slive/play.dart';
+import 'api/slive/proxy.dart';
 import 'api/slive/site.dart';
 import 'api/slive/twitch/danmaku.dart';
 import 'api/slive/twitch/site.dart';

@@ -47,10 +47,14 @@ pub(crate) async fn fetch(site: &TwitchSite, room_id: &str) -> Result<LiveRoomDe
         .ok_or_else(|| SliveError::not_found(format!("Could not find user: {room_id}")))?;
 
     let live = user.stream.as_ref().is_some_and(|s| s.is_live());
+    // 真实 Twitch 响应中 `viewersCount` 位于 ChannelShell（userOrError.stream），
+    // 而 StreamMetadata（user.stream）不含该字段；优先沿用 user.stream（>0）兼容既有夹具。
     let viewers = user
         .stream
         .as_ref()
         .map(|s| s.viewers_count)
+        .filter(|&v| v > 0)
+        .or_else(|| user_or_error.stream.as_ref().map(|s| s.viewers_count))
         .unwrap_or(0);
 
     Ok(LiveRoomDetail {

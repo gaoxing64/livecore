@@ -20,6 +20,7 @@ pub mod header;
 pub mod models;
 pub mod m3u8;
 pub mod play;
+mod recommend_fallback;
 pub mod rooms;
 pub mod search;
 pub mod site;

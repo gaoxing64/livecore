@@ -64,6 +64,10 @@ pub const TAG_DIRECTORY_LIMIT: i64 = 30;
 pub const DIRECTORY_FETCH_LIMIT: i64 = 100;
 /// 一次全站 `streams` 请求的直播数上限（`twitch_api.dart:91`）。
 pub const STREAMS_LIMIT: i64 = 30;
+/// 推荐流匿名翻页受 Integrity 限制时，拉取全站热门目录的上限。
+pub const TOP_DIRECTORIES_LIMIT: i64 = 50;
+/// 推荐流按热门目录扇出时，每个目录单次抓取的直播数。
+pub const RECOMMEND_DIRECTORY_FETCH_LIMIT: i64 = 25;
 /// 一个 GQL 批量请求最多携带的 operation 数（`twitch_api.dart:80`）。
 pub const BATCH_LIMIT: usize = 35;
 /// 单个分类标签最多翻多少页（`twitch_site.dart:27`）。
@@ -115,11 +119,33 @@ pub fn directories_operation(tag_id: &str, cursor: Option<&str>) -> Value {
     request
 }
 
+/// `BrowsePage_AllDirectories`：全站热门目录（不带标签，按观众数降序）。
+pub fn top_directories_operation(limit: i64) -> Value {
+    build_persisted_request(
+        "BrowsePage_AllDirectories",
+        BROWSE_PAGE_ALL_DIRECTORIES_HASH,
+        json!({
+            "limit": limit,
+            "options": {
+                "recommendationsContext": {"platform": "web"},
+                "requestID": "JIRA-VXP-2397",
+                "sort": "VIEWER_COUNT",
+                "tags": [],
+            },
+        }),
+    )
+}
+
 /// `DirectoryPage_Game`：一个目录的一批直播（`twitch_api.dart:198-219`）。
 ///
 /// 语言筛选在 PureLive 里来自设置；core 没有设置通道，默认空数组即「不过滤」，
 /// 与 PureLive 的默认行为一致。
 pub fn game_operation(slug: &str, cursor: Option<&str>) -> Value {
+    game_operation_with_limit(slug, cursor, DIRECTORY_FETCH_LIMIT)
+}
+
+/// `DirectoryPage_Game`（指定单次抓取条数）。
+pub fn game_operation_with_limit(slug: &str, cursor: Option<&str>, limit: i64) -> Value {
     let mut request = build_persisted_request(
         "DirectoryPage_Game",
         DIRECTORY_PAGE_GAME_HASH,
@@ -136,7 +162,7 @@ pub fn game_operation(slug: &str, cursor: Option<&str>) -> Value {
                 "systemFilters": [],
             },
             "sortTypeIsRecency": false,
-            "limit": DIRECTORY_FETCH_LIMIT,
+            "limit": limit,
             "includeCostreaming": true,
         }),
     );

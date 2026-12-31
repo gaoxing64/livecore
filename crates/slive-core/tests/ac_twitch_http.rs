@@ -168,6 +168,30 @@ async fn room_detail_missing_last_broadcast_falls_back_to_literal_null() {
     );
 }
 
+#[tokio::test]
+async fn room_detail_handles_null_primary_color_and_reads_shell_viewers() {
+    let h = harness();
+    h.stub_gql_raw(
+        r#"[
+            {"data":{"userOrError":{"id":"246450563","login":"stableronaldo","displayName":"stableronaldo","primaryColorHex":null,"profileImageURL":"https://cdn/p.png","stream":{"id":"318206386295","viewersCount":27517,"__typename":"Stream"},"__typename":"User"}}},
+            {"data":{"user":{"id":"246450563","primaryColorHex":null,"roles":{"isPartner":true},"profileImageURL":"https://cdn/p.png","primaryTeam":null,"lastBroadcast":{"id":"318206386295","title":"72H STREAM"},"stream":{"id":"318206386295","type":"live","__typename":"Stream"},"__typename":"User"}}}
+        ]"#,
+    );
+
+    let detail = h
+        .site
+        .get_room_detail("stableronaldo".to_string())
+        .await
+        .expect("primaryColorHex 为 null 的房间须可正常加载");
+    assert!(detail.status);
+    assert_eq!(detail.user_name, "stableronaldo");
+    assert_eq!(detail.title, "72H STREAM");
+    assert_eq!(
+        detail.online, 27517,
+        "StreamMetadata 缺 viewersCount 时须回退读取 ChannelShell 的观看人数"
+    );
+}
+
 // ------------------------------------------------------------------ 错误流
 
 #[tokio::test]

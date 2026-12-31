@@ -54,20 +54,32 @@ pub fn parse_variants(content: &str) -> Vec<Variant> {
     variants
 }
 
-/// 抓取全部 `BANDWIDTH=<digits>`（出现顺序）。
+/// 抓取全部 `BANDWIDTH=<digits>`（出现顺序，排除 `AVERAGE-BANDWIDTH=` 等带前缀属性）。
 fn all_bandwidths(content: &str) -> Vec<i64> {
     let mut out = Vec::new();
-    let mut rest = content;
-    while let Some(pos) = rest.find("BANDWIDTH=") {
-        let after = &rest[pos + "BANDWIDTH=".len()..];
+    let bytes = content.as_bytes();
+    let needle = "BANDWIDTH=";
+    let mut offset = 0;
+    while let Some(rel) = content[offset..].find(needle) {
+        let pos = offset + rel;
+        let is_boundary = pos == 0
+            || !matches!(
+                bytes[pos - 1],
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_'
+            );
+        let after_idx = pos + needle.len();
+        if !is_boundary {
+            offset = after_idx;
+            continue;
+        }
+        let after = &content[after_idx..];
         let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
         if digits.is_empty() {
-            // 无数字：跳到下一个出现位置，避免死循环。
-            rest = &after[1..];
+            offset = after_idx;
             continue;
         }
         out.push(digits.parse::<i64>().unwrap_or(0));
-        rest = after;
+        offset = after_idx + digits.len();
     }
     out
 }
@@ -134,6 +146,20 @@ https://video-edge-3.abs.hls.ttvnw.net/v1/segment/CAAAAAAAAAAA-index-dvr.m3u8
     #[test]
     fn empty_playlist_yields_no_variants() {
         assert!(parse_variants("#EXTM3U\n").is_empty());
+    }
+
+    #[test]
+    fn ignores_average_bandwidth_prefix_and_handles_trailing_empty_bandwidth() {
+        let playlist = "#EXTM3U\n\
+            #EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=5000000,BANDWIDTH=6500000\n\
+            https://edge/1.m3u8\n\
+            #EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1000000,BANDWIDTH=2000000\n\
+            https://edge/2.m3u8\n\
+            #EXT-X-STREAM-INF:BANDWIDTH=";
+        let got = parse_variants(playlist);
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].bandwidth, 6_500_000);
+        assert_eq!(got[1].bandwidth, 2_000_000);
     }
 
     #[test]

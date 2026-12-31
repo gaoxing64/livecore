@@ -13,12 +13,21 @@
 
 use serde::Deserialize;
 
+/// 将显式 JSON `null` 转为 `T::default()`（`#[serde(default)]` 仅覆盖键缺失，不覆盖 `null`）。
+fn null_to_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
+}
+
 /// 单条 GQL 响应外层（批量请求的数组元素）。
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TwitchResponse {
     /// `data` 节点（Dart `Data.fromJson(json['data'])`）。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub data: Data,
 }
 
@@ -39,25 +48,25 @@ pub struct Data {
 #[serde(rename_all = "camelCase")]
 pub struct UserOrError {
     /// 用户 ID。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub id: String,
     /// 登录名（房间号本体）。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub login: String,
     /// 展示名（房间详情 `userName` 的来源）。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub display_name: String,
     /// 主题色。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub primary_color_hex: String,
     /// 头像 URL（**注意大写 URL**，对齐 Twitch 实际响应）。
-    #[serde(default, rename = "profileImageURL")]
+    #[serde(default, rename = "profileImageURL", deserialize_with = "null_to_default")]
     pub profile_image_url: String,
     /// 直播流（`ChannelShell` 亦会带回）。
     #[serde(default)]
     pub stream: Option<Stream>,
     /// GraphQL 类型名（`User` / `UserNotFoundError`）。
-    #[serde(default, rename = "__typename")]
+    #[serde(default, rename = "__typename", deserialize_with = "null_to_default")]
     pub typename: String,
 }
 
@@ -73,16 +82,16 @@ impl UserOrError {
 #[serde(rename_all = "camelCase")]
 pub struct User {
     /// 用户 ID。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub id: String,
     /// 主题色。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub primary_color_hex: String,
     /// 是否 partner。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub is_partner: bool,
     /// 头像 / 封面 URL（**大写 URL**）。
-    #[serde(default, rename = "profileImageURL")]
+    #[serde(default, rename = "profileImageURL", deserialize_with = "null_to_default")]
     pub profile_image_url: String,
     /// 所属战队。
     #[serde(default)]
@@ -97,7 +106,7 @@ pub struct User {
     #[serde(default)]
     pub stream: Option<Stream>,
     /// GraphQL 类型名。
-    #[serde(default, rename = "__typename")]
+    #[serde(default, rename = "__typename", deserialize_with = "null_to_default")]
     pub typename: String,
 }
 
@@ -106,13 +115,13 @@ pub struct User {
 #[serde(rename_all = "camelCase")]
 pub struct Stream {
     /// 流 ID。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub id: String,
     /// 观众数（房间详情 `online` 的来源）。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub viewers_count: i64,
     /// GraphQL 类型名。
-    #[serde(default, rename = "__typename")]
+    #[serde(default, rename = "__typename", deserialize_with = "null_to_default")]
     pub typename: String,
     /// 流类型（**来自 `type` 键**：`live` 表示直播中）。
     #[serde(default, rename = "type")]
@@ -137,13 +146,13 @@ impl Stream {
 #[serde(rename_all = "camelCase")]
 pub struct Game {
     /// 游戏 ID。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub id: String,
     /// 游戏名。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub name: String,
     /// GraphQL 类型名。
-    #[serde(default, rename = "__typename")]
+    #[serde(default, rename = "__typename", deserialize_with = "null_to_default")]
     pub typename: String,
 }
 
@@ -152,10 +161,10 @@ pub struct Game {
 #[serde(rename_all = "camelCase")]
 pub struct Channel {
     /// 频道 ID。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub id: String,
     /// GraphQL 类型名。
-    #[serde(default, rename = "__typename")]
+    #[serde(default, rename = "__typename", deserialize_with = "null_to_default")]
     pub typename: String,
     /// 当前登录者的边（**来自 `self` 键**）。
     #[serde(default, rename = "self")]
@@ -170,13 +179,13 @@ pub struct Channel {
 #[serde(rename_all = "camelCase")]
 pub struct ChannelSelfEdge {
     /// 是否已授权。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub is_authorized: bool,
     /// 限制类型。
     #[serde(default)]
     pub restriction_type: Option<String>,
     /// GraphQL 类型名。
-    #[serde(default, rename = "__typename")]
+    #[serde(default, rename = "__typename", deserialize_with = "null_to_default")]
     pub typename: String,
 }
 
@@ -185,7 +194,7 @@ pub struct ChannelSelfEdge {
 #[serde(rename_all = "camelCase")]
 pub struct Trailer {
     /// GraphQL 类型名。
-    #[serde(default, rename = "__typename")]
+    #[serde(default, rename = "__typename", deserialize_with = "null_to_default")]
     pub typename: String,
 }
 
@@ -194,16 +203,16 @@ pub struct Trailer {
 #[serde(rename_all = "camelCase")]
 pub struct PrimaryTeam {
     /// 战队 ID。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub id: String,
     /// 战队名。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub name: String,
     /// 战队展示名。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub display_name: String,
     /// GraphQL 类型名。
-    #[serde(default, rename = "__typename")]
+    #[serde(default, rename = "__typename", deserialize_with = "null_to_default")]
     pub typename: String,
 }
 
@@ -212,13 +221,13 @@ pub struct PrimaryTeam {
 #[serde(rename_all = "camelCase")]
 pub struct LastBroadcast {
     /// 场次 ID。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub id: String,
     /// 标题。
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_to_default")]
     pub title: String,
     /// GraphQL 类型名。
-    #[serde(default, rename = "__typename")]
+    #[serde(default, rename = "__typename", deserialize_with = "null_to_default")]
     pub typename: String,
 }
 
@@ -271,5 +280,22 @@ mod tests {
         assert!(user.last_broadcast.is_none());
         assert_eq!(user.profile_image_url, "");
         assert!(parsed.data.user_or_error.is_none());
+    }
+
+    #[test]
+    fn explicit_null_scalar_fields_fall_back_to_defaults() {
+        let shell = r#"{"data":{"userOrError":{"id":null,"login":"rdcgaming","displayName":"RDCgaming","primaryColorHex":null,"profileImageURL":null,"stream":{"id":"1","viewersCount":null,"__typename":null},"__typename":"User"}}}"#;
+        let parsed: TwitchResponse = serde_json::from_str(shell).expect("ChannelShell 含 null 须可解析");
+        let uoe = parsed.data.user_or_error.expect("userOrError");
+        assert_eq!(uoe.primary_color_hex, "");
+        assert_eq!(uoe.profile_image_url, "");
+        assert_eq!(uoe.stream.expect("stream").viewers_count, 0);
+        let meta = r#"{"data":{"user":{"id":"1","primaryColorHex":null,"isPartner":null,"profileImageURL":null,"lastBroadcast":{"id":"1","title":null}}}}"#;
+        let meta_parsed: TwitchResponse = serde_json::from_str(meta).expect("StreamMetadata 含 null 须可解析");
+        let user = meta_parsed.data.user.expect("user");
+        assert_eq!(user.primary_color_hex, "");
+        assert!(!user.is_partner);
+        assert_eq!(user.last_broadcast.expect("lastBroadcast").title, "");
+        assert!(serde_json::from_str::<TwitchResponse>(r#"{"data":null}"#).is_ok());
     }
 }

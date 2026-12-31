@@ -332,3 +332,110 @@ async fn integrity_challenge_on_the_first_search_page_is_an_error() {
     );
     assert_eq!(h.gql.requests().len(), 1);
 }
+
+#[tokio::test]
+async fn recommend_rooms_fall_back_to_top_directories_when_streams_cursor_hits_integrity() {
+    let h = harness();
+    let p1 = response("streams_p1");
+    let challenge = response("integrity");
+    h.gql
+        .stub_sequence(GQL_KEY, "query($first: Int!", &[&p1, &challenge]);
+
+    let edges: Vec<Value> = (1..=13)
+        .map(|i| serde_json::json!({"node": {"slug": format!("g{i}")}}))
+        .collect();
+    let top_dirs = serde_json::json!([{
+        "data": {"directoriesWithTags": {"edges": edges, "pageInfo": {"hasNextPage": false}}}
+    }])
+    .to_string();
+    h.gql.stub_body(GQL_KEY, "BrowsePage_AllDirectories", &top_dirs);
+
+    let mut wave1: Vec<Value> = (0..12)
+        .map(|i| match i {
+            0 => serde_json::json!({"data": {"game": {"streams": {"edges": [
+                {"node": {"title": "dup", "viewersCount": 59775, "previewImageURL": "https://cdn/a.jpg", "broadcaster": {"login": "alice", "displayName": "ALICE"}}},
+                {"node": {"title": "mid", "viewersCount": 5000, "previewImageURL": "https://cdn/m.jpg", "broadcaster": {"login": "mid_dir", "displayName": "MID"}}}
+            ]}}}}),
+            1 => serde_json::json!({"data": {"game": {"streams": {"edges": [
+                {"node": {"title": "top", "viewersCount": 9000, "previewImageURL": "https://cdn/t.jpg", "broadcaster": {"login": "top_dir", "displayName": "TOP"}}}
+            ]}}}}),
+            2 => serde_json::json!({"data": null, "errors": [{"message": "service error"}]}),
+            _ => serde_json::json!({"data": {"game": {"streams": {"edges": []}}}}),
+        })
+        .collect();
+    let wave1_body = Value::Array(std::mem::take(&mut wave1)).to_string();
+    let wave2_body = serde_json::json!([
+        {"data": {"game": {"streams": {"edges": [
+            {"node": {"title": "w2", "viewersCount": 3000, "previewImageURL": "https://cdn/w2.jpg", "broadcaster": {"login": "wave2_room", "displayName": "W2"}}}
+        ]}}}}
+    ])
+    .to_string();
+    h.gql
+        .stub_sequence(GQL_KEY, "DirectoryPage_Game", &[&wave1_body, &wave2_body]);
+
+    let page1 = h.site.get_recommend_rooms(1, Some(2)).await.expect("第1页");
+    assert_eq!(
+        page1.items.iter().map(|r| r.room_id.as_str()).collect::<Vec<_>>(),
+        vec!["alice", "bob"]
+    );
+    assert!(page1.has_more);
+
+    let page2 = h.site.get_recommend_rooms(2, Some(2)).await.expect("第2页命中首块快照剩余");
+    assert_eq!(
+        page2.items.iter().map(|r| r.room_id.as_str()).collect::<Vec<_>>(),
+        vec!["carol"]
+    );
+    assert!(page2.has_more);
+
+    let page3 = h.site.get_recommend_rooms(3, Some(1)).await.expect("第3页触发扇出");
+    assert_eq!(
+        page3.items.iter().map(|r| r.room_id.as_str()).collect::<Vec<_>>(),
+        vec!["top_dir"],
+        "应跳过重复 alice 并按观众数降序合并热门目录结果"
+    );
+    assert!(page3.has_more);
+
+    let reqs_after_p3 = h.gql.requests().len();
+    let page4 = h.site.get_recommend_rooms(4, Some(1)).await.expect("第4页命中内存快照");
+    assert_eq!(page4.items[0].room_id, "mid_dir");
+    assert!(page4.has_more, "g13 尚未拉取");
+    assert_eq!(h.gql.requests().len(), reqs_after_p3, "快照内切片不发请求");
+
+    let page5 = h.site.get_recommend_rooms(5, Some(2)).await.expect("第5页拉取第2波");
+    assert_eq!(
+        page5.items.iter().map(|r| r.room_id.as_str()).collect::<Vec<_>>(),
+        vec!["wave2_room"]
+    );
+    assert!(!page5.has_more, "所有热门目录已消耗完毕");
+
+    let bodies = gql_bodies(&h);
+    let dirs_req = bodies
+        .iter()
+        .find(|b| b.as_array().is_some_and(|arr| arr[0]["operationName"] == "BrowsePage_AllDirectories"))
+        .expect("应发起 BrowsePage_AllDirectories");
+    assert_eq!(dirs_req[0]["variables"]["options"]["tags"], serde_json::json!([]));
+    assert_eq!(dirs_req[0]["variables"]["limit"], 50);
+}
+
+#[tokio::test]
+async fn recommend_rooms_end_quietly_when_fallback_also_hits_integrity() {
+    let h = harness();
+    let p1 = response("streams_p1");
+    let challenge = response("integrity");
+    h.gql
+        .stub_sequence(GQL_KEY, "query($first: Int!", &[&p1, &challenge]);
+    h.gql
+        .stub_body(GQL_KEY, "BrowsePage_AllDirectories", &challenge);
+
+    let page1 = h.site.get_recommend_rooms(1, Some(2)).await.expect("第1页");
+    assert!(page1.has_more);
+    let page2 = h.site.get_recommend_rooms(2, Some(2)).await.expect("第2页命中首块快照剩余");
+    assert_eq!(
+        page2.items.iter().map(|r| r.room_id.as_str()).collect::<Vec<_>>(),
+        vec!["carol"]
+    );
+    assert!(page2.has_more);
+    let page3 = h.site.get_recommend_rooms(3, Some(2)).await.expect("回退遇 integrity 应安静收尾");
+    assert!(page3.items.is_empty());
+    assert!(!page3.has_more);
+}

@@ -8,7 +8,7 @@
 //! 匿名客户端常在后续块被要求 integrity token，此时**安静结束列表**而不是报错
 //! （对照 `_page` 的 `on RiskControl { snapshot.cursor = null; }`）。
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use serde_json::Value;
 
@@ -18,10 +18,11 @@ use crate::models::{LiveCategoryResult, LiveRoomItem, LiveSubCategory};
 use super::gql;
 use super::gql_response::{self, GqlFailure};
 use super::header::TWITCH_ACCEPT_LANGUAGE_ZH;
+use super::recommend_fallback::{self, WAVE_DIRECTORY_COUNT};
 use super::site::TwitchSite;
 
-/// 快照有效期（秒），对照 PureLive `_snapshotLifetime`。
-pub(crate) const SNAPSHOT_LIFETIME: u64 = 30;
+/// 快照有效期（秒）：滑动续期，避免用户浏览超过 30 秒后翻页重置。
+pub(crate) const SNAPSHOT_LIFETIME: u64 = 300;
 /// 句柄级快照数量上限，对照 PureLive `_snapshotLimit`。
 pub(crate) const SNAPSHOT_LIMIT: usize = 16;
 const DEFAULT_PAGE_SIZE: i32 = 30;
@@ -36,6 +37,8 @@ pub(crate) struct ListSnapshot {
     rooms: Vec<LiveRoomItem>,
     seen: HashSet<String>,
     cursor: Option<String>,
+    fallback_initialized: bool,
+    fallback_slugs: VecDeque<String>,
     starts: HashMap<i32, usize>,
 }
 
@@ -52,6 +55,13 @@ impl ListSnapshot {
     /// 追加一块；没带来新房间就结束列表（cursor 原地打转时不能一直跟）。
     pub(crate) fn add(&mut self, chunk: Chunk) -> bool {
         let (rooms, cursor) = chunk;
+        let added = self.append_rooms(rooms);
+        self.cursor = if added { cursor } else { None };
+        added
+    }
+
+    /// 去重追加房间并返回是否有新增。
+    pub(crate) fn append_rooms(&mut self, rooms: Vec<LiveRoomItem>) -> bool {
         let mut added = false;
         for room in rooms {
             if self.seen.insert(room.room_id.clone()) {
@@ -59,8 +69,11 @@ impl ListSnapshot {
                 added = true;
             }
         }
-        self.cursor = if added { cursor } else { None };
         added
+    }
+
+    pub(crate) fn touch(&mut self, now: u64) {
+        self.fetched_at = now;
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -69,6 +82,35 @@ impl ListSnapshot {
 
     pub(crate) fn has_cursor(&self) -> bool {
         self.cursor.is_some()
+    }
+
+    pub(crate) fn has_fallback_slugs(&self) -> bool {
+        !self.fallback_slugs.is_empty()
+    }
+
+    pub(crate) fn has_more_sources(&self) -> bool {
+        self.has_cursor() || self.has_fallback_slugs()
+    }
+
+    pub(crate) fn pop_fallback_wave(&mut self, count: usize) -> Vec<String> {
+        let take = count.min(self.fallback_slugs.len());
+        self.fallback_slugs.drain(..take).collect()
+    }
+
+    pub(crate) fn restore_fallback_wave(&mut self, batch: Vec<String>) {
+        for slug in batch.into_iter().rev() {
+            self.fallback_slugs.push_front(slug);
+        }
+    }
+
+    pub(crate) fn set_fallback_slugs(&mut self, slugs: VecDeque<String>) {
+        self.fallback_initialized = true;
+        self.fallback_slugs = slugs;
+    }
+
+    pub(crate) fn clear_fallback(&mut self) {
+        self.fallback_initialized = true;
+        self.fallback_slugs.clear();
     }
 
     pub(crate) fn cursor(&self) -> Option<String> {
@@ -174,9 +216,16 @@ async fn page_list(
                 if !snapshot.add(chunk) {
                     break;
                 }
+                snapshot.touch(site.now_secs());
             }
             Err(GqlFailure::Integrity) => {
                 snapshot.end_list();
+                if matches!(kind, ListKind::Recommend) && !snapshot.fallback_initialized {
+                    match recommend_fallback::fetch_top_directory_slugs(site).await {
+                        Ok(slugs) => snapshot.set_fallback_slugs(slugs),
+                        Err(_) => snapshot.clear_fallback(),
+                    }
+                }
                 break;
             }
             Err(failure) => {
@@ -187,9 +236,31 @@ async fn page_list(
         }
     }
 
+    if matches!(kind, ListKind::Recommend) {
+        while start >= snapshot.len() && snapshot.has_fallback_slugs() {
+            let batch = snapshot.pop_fallback_wave(WAVE_DIRECTORY_COUNT);
+            match recommend_fallback::fetch_directory_wave(site, &batch).await {
+                Ok(rooms) => {
+                    if snapshot.append_rooms(rooms) {
+                        snapshot.touch(site.now_secs());
+                    }
+                }
+                Err(GqlFailure::Integrity) => {
+                    snapshot.clear_fallback();
+                    break;
+                }
+                Err(failure) => {
+                    snapshot.restore_fallback_wave(batch);
+                    site.save_snapshot(key, snapshot);
+                    return Err(failure.into());
+                }
+            }
+        }
+    }
+
     let items = snapshot.slice(start, size);
     let end = start + items.len();
-    let has_more = !items.is_empty() && (end < snapshot.len() || snapshot.has_cursor());
+    let has_more = !items.is_empty() && (end < snapshot.len() || snapshot.has_more_sources());
     snapshot.remember_start(number + 1, end);
     site.save_snapshot(key, snapshot);
     Ok(LiveCategoryResult { has_more, items })
@@ -231,7 +302,7 @@ async fn fetch_chunk(
 }
 
 /// 一个 stream node 转房间卡片（对照 `TwitchApi._streamCard`）。
-fn stream_cards(now: u64, connection: &Value) -> Vec<LiveRoomItem> {
+pub(crate) fn stream_cards(now: u64, connection: &Value) -> Vec<LiveRoomItem> {
     gql_response::edges(Some(connection))
         .iter()
         .filter_map(|edge| {
